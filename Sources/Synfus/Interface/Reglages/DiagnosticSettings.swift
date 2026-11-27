@@ -14,6 +14,12 @@ struct BlocsDiagnostic: View {
     @ObservedObject private var lecture = DiagnosticLecture.shared
     @ObservedObject private var prefs = Preferences.shared
     @ObservedObject private var visee = ViseePanel.shared
+    @ObservedObject private var classes = ClassesStore.shared
+    @State private var depliees: Set<String>
+    @StateObject private var copie = SignalCopie()
+
+    /// `depliees` : les fenêtres dont le technique est déjà ouvert (les captures).
+    init(depliees: Set<String> = []) { _depliees = State(initialValue: depliees) }
 
     var body: some View {
         fenetres
@@ -43,52 +49,108 @@ struct BlocsDiagnostic: View {
                              ? L("diagnostic.accessibiliteManquanteQuarantaine")
                              : L("diagnostic.accessibiliteManquante"))
             } else {
-                ForEach(manager.clients) { client in
-                    VStack(alignment: .leading, spacing: Jetons.espace1) {
-                        Text(client.name).font(Jetons.typoTitreCarte.font)
-                        texteCode(L("diagnostic.titre", client.rawTitle))
-                        texteCode("pid " + String(client.pid), Color.jeton(\.encre3))
-                        if prefs.lirePosition {
-                            positionLine(for: client)
-                        }
-                        if prefs.lireCombat {
-                            texteCode(L("diagnostic.combat.ligne", EtatCombat.libelle(lecteur.combats[client.name])))
-                        }
-                        if previews.authorized {
-                            texteCode(previews.unmatched.contains(client.slotKey)
-                                      ? L("diagnostic.apercu.introuvable")
-                                      : previews.previews[client.slotKey] != nil
-                                        ? L("diagnostic.apercu.capture")
-                                        : L("diagnostic.apercu.pasDemande"), Color.jeton(\.encre3))
-                        }
-                    }
-                    .rangee()
-                }
+                ForEach(manager.clients) { ligneFenetre($0) }
             }
         } entete: {
             HStack(spacing: Jetons.espace2) {
-                // La seconde qu'un client gelé coûte se paie ici, hors main : si elle monte à ~1 s alors que
-                // la barre reste fluide, c'est que le déport fait son travail.
-                Text(L("diagnostic.dernierInventaire", Int(managerDiagnostics.lastInventoryDuration * 1000)))
-                    .font(Jetons.typoCode.font)
-                    .foregroundStyle(managerDiagnostics.lastInventoryDuration > 0.5 ? Color.jeton(\.avertissement) : Color.jeton(\.encre2))
+                // La seconde qu'un client gelé coûte se paie ici, hors main : elle ne se montre que lente.
+                if managerDiagnostics.lastInventoryDuration > EtatsFenetre.inventaireLent {
+                    Badge(texte: L("diagnostic.dernierInventaire", Int(managerDiagnostics.lastInventoryDuration * 1000)),
+                          ton: .avertissement)
+                }
+                Text(L("diagnostic.fenetres.nombre", nombre: manager.clients.count, manager.clients.count))
+                    .font(Jetons.typoMeta.font)
+                    .foregroundStyle(Color.jeton(\.encre2))
                 Button(L("commun.rafraichir")) { manager.refresh() }
+                Button {
+                    PressePapiers.copier(texteDuDiagnostic)
+                    copie.signaler("diagnostic")
+                } label: {
+                    HStack(spacing: Jetons.espace1) {
+                        Text(L("diagnostic.copier"))
+                        IconeCopie(icone: "doc.on.doc", copie: copie.affiche("diagnostic"))
+                    }
+                }
+                .disabled(manager.clients.isEmpty)
+                .help(L("diagnostic.copier.aide"))
             }
         }
     }
 
-    /// La position lue par OCR, ou ce qui l'empêche. La ligne brute suit :
-    /// si les coordonnées manquent, c'est elle qui dit ce que Vision a vu.
-    @ViewBuilder
-    private func positionLine(for client: DofusClient) -> some View {
-        if let lignes = lecture.lignesPosition[client.name] {
-            let position = lecteur.positions[client.name]
-            texteCode(L("diagnostic.position.ligne", PositionCarte.libelle(position)),
-                      position == nil ? Color.jeton(\.avertissement) : Color.jeton(\.encre2))
-            texteCode(L("diagnostic.position.brut", lignes.joined(separator: " ⏎ ")), Color.jeton(\.encre3))
-        } else {
-            texteCode(L("diagnostic.position.pasEncore"), Color.jeton(\.encre3))
+    /// Un perso, une ligne : sa classe et son nom, ses états ; le technique se déplie d'un clic.
+    private func ligneFenetre(_ client: DofusClient) -> some View {
+        let ouverte = depliees.contains(client.id)
+        return VStack(alignment: .leading, spacing: Jetons.espace1) {
+            HStack(spacing: Jetons.espace2) {
+                Button {
+                    if ouverte { depliees.remove(client.id) } else { depliees.insert(client.id) }
+                } label: {
+                    HStack(spacing: Jetons.espace2) {
+                        Image(systemName: ouverte ? "chevron.down" : "chevron.right")
+                            .font(Jetons.typoMicro.font)
+                            .foregroundStyle(Color.jeton(\.encre3))
+                            .frame(width: Jetons.diametreMini)
+                        EmblemeClasse(classe: client.characterClass, contour: Color.jeton(\.filet))
+                        Text(client.name)
+                        if let classe = nomDeClasse(client) {
+                            Text(classe).foregroundStyle(Color.jeton(\.encre2)).lineLimit(1)
+                        }
+                    }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(ouverte ? .isSelected : [])
+                Spacer(minLength: Jetons.espace2)
+                ForEach(Array(etats(client).enumerated()), id: \.offset) { _, etat in
+                    Badge(texte: etat.texte, ton: etat.ecart ? .avertissement : .neutre)
+                }
+            }
+            if ouverte {
+                VStack(alignment: .leading, spacing: Jetons.espace1) {
+                    texteCode(L("diagnostic.titre", client.rawTitle))
+                    texteCode("pid " + String(client.pid), Color.jeton(\.encre3))
+                    if prefs.lirePosition, let lignes = lecture.lignesPosition[client.name] {
+                        texteCode(L("diagnostic.position.brut", lignes.joined(separator: " ⏎ ")), Color.jeton(\.encre3))
+                    }
+                }
+                .padding(.leading, Jetons.diametreMini + Jetons.espace2)
+            }
         }
+        .rangee()
+    }
+
+    private func nomDeClasse(_ client: DofusClient) -> String? {
+        let catalogue = classes.catalogue
+        return catalogue.key(for: client.characterClass).flatMap { catalogue.breed(forKey: $0)?.nomLocalise }
+            ?? client.characterClass
+    }
+
+    private func positionLue(_ client: DofusClient) -> EtatsFenetre.Position? {
+        guard prefs.lirePosition else { return nil }
+        guard lecture.lignesPosition[client.name] != nil else { return .pasEncore }
+        return lecteur.positions[client.name].map { .lue(PositionCarte.libelle($0)) } ?? .illisible
+    }
+
+    private func apercu(_ client: DofusClient) -> EtatsFenetre.Apercu? {
+        guard previews.authorized else { return nil }
+        if previews.unmatched.contains(client.slotKey) { return .introuvable }
+        return previews.previews[client.slotKey] != nil ? .capture : .pasDemande
+    }
+
+    private func etats(_ client: DofusClient) -> [EtatFenetre] {
+        EtatsFenetre.etats(position: positionLue(client),
+                           combat: prefs.lireCombat ? lecteur.combats[client.name].map { EtatCombat.libelle($0) } : nil,
+                           apercu: apercu(client))
+    }
+
+    /// Tout le diagnostic des fenêtres en texte, pour l'envoyer tel quel.
+    private var texteDuDiagnostic: String {
+        manager.clients.map { client in
+            let lignes = [client.name, L("diagnostic.titre", client.rawTitle), "pid \(client.pid)"]
+                + etats(client).map(\.texte)
+                + (lecture.lignesPosition[client.name].map { [L("diagnostic.position.brut", $0.joined(separator: " ⏎ "))] } ?? [])
+            return lignes.joined(separator: "\n")
+        }.joined(separator: "\n\n")
     }
 
     private var gelesAcheves: some View {
