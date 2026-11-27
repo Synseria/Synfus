@@ -83,10 +83,13 @@ struct PanneauQuetesTests {
     @Test("Le menu « ⋯ » : chercher, l'affichage, tout retirer dès deux quêtes, fermer")
     func reglages() {
         let options: [MenuQuetes.Element] = [.option(.cocherSuivi, actif: false), .option(.compact, actif: false),
-                                             .option(.consigne, actif: false), .option(.masquerObjets, actif: true)]
+                                             .option(.consigne, actif: false), .option(.masquerObjets, actif: true),
+                                             .option(.vignettes, actif: false)]
         #expect(MenuQuetes.reglages(epinglees: 2, actives: [.masquerObjets]) == [.chercher, .separateur, .affichage(options), .toutDesepingler, .separateur, .fermer])
         // Une seule quête : sa croix suffit.
         #expect(!MenuQuetes.reglages(epinglees: 1, actives: []).contains(.toutDesepingler))
+        // Vues des cartes coupées : les vignettes sont grisées.
+        #expect(MenuQuetes.reglages(epinglees: 1, actives: [], vuesCartes: false).description.contains("vignettes, actif: false, disponible: false"))
     }
 
     @Test("Une quête choisie dans la palette prend la place de la montrée ; déjà au panneau, rien ne bouge")

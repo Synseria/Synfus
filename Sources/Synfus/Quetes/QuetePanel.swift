@@ -231,7 +231,8 @@ extension QuetePanel {
         let menu = NSMenu()
         menu.autoenablesItems = false
         for element in MenuQuetes.reglages(epinglees: prefs.quetesEpinglees.count,
-                                           actives: Set(MenuQuetes.Option.allCases.filter { prefs[keyPath: Self.reglage($0)] })) {
+                                           actives: Set(MenuQuetes.Option.allCases.filter { prefs[keyPath: Self.reglage($0)] }),
+                                           vuesCartes: prefs.vuesCartes) {
             Self.ajouter(element, a: menu)
         }
         return menu
@@ -262,9 +263,10 @@ extension QuetePanel {
             let item = NSMenuItem(title: L("quete.menu.affichage"), action: nil, keyEquivalent: "")
             item.submenu = sousMenu
             menu.addItem(item)
-        case .option(let option, let actif):
+        case .option(let option, let actif, let disponible):
             let item = CibleMenu.shared.element(option.titre) { prefs[keyPath: Self.reglage(option)] = !actif }
             item.state = actif ? .on : .off
+            item.isEnabled = disponible
             menu.addItem(item)
         case .fermer:
             menu.addItem(CibleMenu.shared.element(L("panneau.fermer"), raccourci: prefs.quetesHotKey) { QuetePanel.shared.fermer() })
@@ -333,6 +335,7 @@ extension QuetePanel {
         case .consigne: \.quetesConsigne
         case .masquerObjets: \.quetesMasquerObjets
         case .cocherSuivi: \.quetesCocherSuivi
+        case .vignettes: \.quetesVignettes
         }
     }
 }

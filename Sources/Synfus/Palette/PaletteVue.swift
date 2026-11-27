@@ -10,6 +10,7 @@ struct PaletteVue: View {
     @ObservedObject private var carte = CarteStore.shared
     /// Le détail d'un donjon arrive après l'ouverture : ↵ et les cartes de sa fiche changent.
     @ObservedObject private var donjons = DonjonsStore.shared
+    @ObservedObject private var prefs = Preferences.shared
     @FocusState private var champ: Champ?
 
     private enum Champ { case recherche, etiquette }
@@ -60,12 +61,8 @@ struct PaletteVue: View {
                     .frame(height: Jetons.hauteurCase)
                     .fondEtat(.courant, rayon: Jetons.rayonPilule)
             }
-            // Dans le champ, pas sur la rangée des capsules, qui n'a pas la place pour lui. Toujours à
-            // sa place, éteint là où il ne range rien : rien ne bouge quand on tape ou change de vue.
-            tri
-                .opacity(modele.triAgit ? 1 : 0)
-                .disabled(!modele.triAgit)
-                .accessibilityHidden(!modele.triAgit)
+            // Dans le champ, pas sur la rangée des capsules, qui n'a pas la place pour lui.
+            reglages
         }
         .font(Jetons.typoCorps.font)
         .padding(.horizontal, Jetons.espace3)
@@ -93,7 +90,7 @@ struct PaletteVue: View {
                 .help(L("palette.depuis.aide"))
         case .lectureEteinte:
             boutonOrigine(L("palette.origine.lire"), aide: L("palette.origine.lire.aide")) {
-                SettingsWindowController.shared.show(onglet: .propre(.lecture))
+                SettingsWindowController.shared.show(section: .lectureEtTrajets)
             }
         case .sansAutorisation:
             boutonOrigine(L("autorisation.lectureEcran"), aide: L("palette.origine.autoriser.aide")) {
@@ -144,21 +141,26 @@ struct PaletteVue: View {
         .padding(.horizontal, Jetons.espace1)
     }
 
-    /// Le tri courant : un clic ouvre les choix, ⌘T passe au suivant.
-    private var tri: some View {
+    /// Le « ⋯ » de la palette : le tri courant (⌘T passe au suivant) et ce que ses copies composent. Toujours à sa
+    /// place ; le tri n'y figure que là où il range quelque chose.
+    private var reglages: some View {
         let aide = L("palette.tri.bouton", modele.triAffiche.titre)
         return Menu {
-            Picker(L("palette.tri.titre"), selection: Binding(get: { modele.triAffiche }, set: { modele.choisirTri($0) })) {
-                ForEach(modele.tris, id: \.self) { Text($0.titre).tag($0) }
+            if modele.triAgit {
+                Picker(L("palette.tri.titre"), selection: Binding(get: { modele.triAffiche }, set: { modele.choisirTri($0) })) {
+                    ForEach(modele.tris, id: \.self) { Text($0.titre).tag($0) }
+                }
+                .pickerStyle(.inline)
+                Divider()
             }
-            .pickerStyle(.inline)
-            .labelsHidden()
+            Toggle(L("raccourcis.invitation.groupee"), isOn: $prefs.inviteGroupee)
+                .help(L("raccourcis.inviter.aide"))
         } label: {
-            Label(aide, systemImage: "list.bullet")
+            Label(modele.triAgit ? aide : L("palette.reglages"), systemImage: "ellipsis")
         }
         .menuIcone()
         .focusable(false)
-        .aide(aide)
+        .aide(modele.triAgit ? aide : L("palette.reglages"))
     }
 
     /// Le mode d'une commande tapée ; rien quand on cherche partout, que les filtres disent déjà.

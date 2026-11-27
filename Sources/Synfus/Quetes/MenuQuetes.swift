@@ -25,8 +25,8 @@ enum MenuQuetes {
         case message(String)
         /// Le geste qui lève la cause d'un suivi illisible.
         case geste(Geste)
-        /// Un interrupteur de l'affichage, coché quand il est actif.
-        case option(Option, actif: Bool)
+        /// Un interrupteur de l'affichage, coché quand il est actif, grisé quand ce dont il dépend est coupé.
+        case option(Option, actif: Bool, disponible: Bool = true)
         /// Le sous-menu qui range les interrupteurs.
         case affichage([Element])
         /// Cache le panneau ; les quêtes restent épinglées.
@@ -84,11 +84,11 @@ enum MenuQuetes {
         }
     }
 
-    /// Les interrupteurs repris de l'onglet Quêtes, rangés au sous-menu « Affichage » (`affichage`, dans l'ordre).
+    /// Les interrupteurs d'affichage du panneau, rangés au sous-menu « Affichage » (`affichage`, dans l'ordre).
     enum Option: CaseIterable {
-        case compact, consigne, masquerObjets, cocherSuivi
+        case compact, consigne, masquerObjets, cocherSuivi, vignettes
 
-        static let affichage: [Option] = [.cocherSuivi, .compact, .consigne, .masquerObjets]
+        static let affichage: [Option] = [.cocherSuivi, .compact, .consigne, .masquerObjets, .vignettes]
 
         var titre: String {
             switch self {
@@ -96,6 +96,7 @@ enum MenuQuetes {
             case .consigne: L("quetes.consigne")
             case .masquerObjets: L("quetes.masquerObjets")
             case .cocherSuivi: L("quetes.cocherSuivi")
+            case .vignettes: L("quetes.vignettes")
             }
         }
     }
@@ -146,9 +147,11 @@ enum MenuQuetes {
     }
 
     /// Le menu « ⋯ » de l'en-tête : chercher une quête, l'affichage, tout retirer, cacher le panneau.
-    /// `actives` : les options allumées.
-    static func reglages(epinglees: Int, actives: Set<Option>) -> [Element] {
-        let options = Option.affichage.map { Element.option($0, actif: actives.contains($0)) }
+    /// `actives` : les options allumées ; `vuesCartes` : sans elles, les vignettes n'ont rien à montrer.
+    static func reglages(epinglees: Int, actives: Set<Option>, vuesCartes: Bool = true) -> [Element] {
+        let options = Option.affichage.map {
+            Element.option($0, actif: actives.contains($0), disponible: $0 != .vignettes || vuesCartes)
+        }
         return [.chercher, .separateur, .affichage(options)] + (epinglees > 1 ? [.toutDesepingler] : []) + [.separateur, .fermer]
     }
 

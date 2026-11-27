@@ -8,14 +8,7 @@ struct BlocsClasses: View {
     @ObservedObject private var icons = ClassesStore.shared
 
     var body: some View {
-        Bloc(L("reglages.classes"), aide: L("classes.icones.aide"), paresseux: true) {
-            SourceClasses()
-            Ligne(titre: L("classes.dossier")) {
-                HStack(spacing: Jetons.espace2) {
-                    Button(L("classes.recharger")) { icons.reloadAll() }
-                    Button(L("classes.ouvrirDossier")) { NSWorkspace.shared.open(icons.directory) }
-                }
-            }
+        Bloc(paresseux: true) {
             ForEach(icons.catalogue.breeds) { breed in
                 classRow(breed)
             }
@@ -23,10 +16,6 @@ struct BlocsClasses: View {
                 .font(Jetons.typoMeta.font)
                 .foregroundStyle(Color.jeton(\.encre2))
                 .rangee()
-        } entete: {
-            Text(L("classes.maj.contenu", icons.catalogue.breeds.count))
-                .font(Jetons.typoMeta.font)
-                .foregroundStyle(Color.jeton(\.encre2))
         }
     }
 
@@ -94,5 +83,19 @@ struct BlocsClasses: View {
             }
         }
         return true
+    }
+}
+
+/// Le dossier où se posent les icônes de l'utilisateur : le recharger, l'ouvrir.
+struct DossierDesIcones: View {
+    @ObservedObject private var icons = ClassesStore.shared
+
+    var body: some View {
+        Ligne(titre: L("classes.dossier")) {
+            HStack(spacing: Jetons.espace2) {
+                Button(L("classes.recharger")) { icons.reloadAll() }
+                Button(L("classes.ouvrirDossier")) { NSWorkspace.shared.open(icons.directory) }
+            }
+        }
     }
 }

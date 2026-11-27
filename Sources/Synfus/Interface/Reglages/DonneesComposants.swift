@@ -60,7 +60,7 @@ struct SourceClasses: View {
     @ObservedObject private var classes = ClassesStore.shared
 
     var body: some View {
-        Ligne(titre: titre, aide: L("classes.maj.aide")) {
+        Ligne(titre: titre, etat: L("classes.maj.contenu", classes.catalogue.breeds.count), aide: L("classes.maj.aide")) {
             HStack(spacing: Jetons.espace2) {
                 if classes.chargement { ProgressView().controlSize(.small) }
                 Button(L("classes.maj")) { Task { try? await classes.mettreAJour() } }
@@ -73,6 +73,33 @@ struct SourceClasses: View {
         if classes.echec != nil { return L("zaap.maj.echec") }
         guard let date = classes.date else { return L("classes.maj.aucune") }
         return L("classes.maj.date", date.formatted(date: .abbreviated, time: .shortened))
+    }
+}
+
+/// Les indices de la chasse au trésor : leur date, ou leur échec — le nom et le geste, sans la cause.
+struct SourceIndices: View {
+    @ObservedObject private var modele = ChasseModele.shared
+
+    var body: some View {
+        if modele.echecIndices != nil, !modele.chargementIndices {
+            Ligne(titre: L("chasse.indices.indisponibles")) {
+                Button(L("commun.reessayer")) { Task { await modele.chargerIndices(forcer: true) } }
+            }
+        } else {
+            Ligne(titre: L("chasse.indices"), etat: source) {
+                HStack(spacing: Jetons.espace2) {
+                    if modele.chargementIndices { ProgressView().controlSize(.small) }
+                    Button(L("chasse.indices.maj")) { Task { await modele.chargerIndices(forcer: true) } }
+                        .disabled(modele.chargementIndices)
+                }
+            }
+        }
+    }
+
+    private var source: String {
+        guard let date = modele.dateIndices else { return L("chasse.indices.aucune") }
+        return L("chasse.indices.date", modele.indices.count,
+                 date.formatted(date: .abbreviated, time: .omitted))
     }
 }
 
