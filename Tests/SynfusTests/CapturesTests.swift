@@ -759,6 +759,23 @@ struct CapturesTests {
         try #require(rep.representation(using: .png, properties: [:])).write(to: dossier.appending(path: "reglages-fenetre.png"))
     }
 
+    @Test("Capture du diagnostic des fenêtres", .enabled(if: dossier != nil))
+    func diagnosticFenetres() throws {
+        let dossier = URL(fileURLWithPath: try #require(Self.dossier), isDirectory: true)
+        try FileManager.default.createDirectory(at: dossier, withIntermediateDirectories: true)
+        equipe()
+        let vue = PageReglages { BlocsDiagnostic(depliees: ["90000#0"]) }
+            .frame(width: Jetons.largeurReglages, height: 520)
+            .background(Color(nsColor: .windowBackgroundColor))
+            .environment(\.colorScheme, Self.schema)
+        try ecrire(vue, vers: dossier.appending(path: "diagnostic-fenetres.png"))
+        let donnees = PageReglages { Bloc { LigneDonneesDuJeu() } }
+            .frame(width: Jetons.largeurReglages, height: 120)
+            .background(Color(nsColor: .windowBackgroundColor))
+            .environment(\.colorScheme, Self.schema)
+        try ecrire(donnees, vers: dossier.appending(path: "donnees-du-jeu.png"))
+    }
+
     @Test("Capture de la fenêtre À propos", .enabled(if: dossier != nil))
     func aPropos() throws {
         let dossier = URL(fileURLWithPath: try #require(Self.dossier), isDirectory: true)

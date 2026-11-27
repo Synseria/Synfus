@@ -1,105 +1,35 @@
 import SwiftUI
 import SynseriaDesign
 
-/// Les briques des onglets de données (Zaaps, Lieux, Quêtes, PNJ, Classes) : d'où
-/// vient la liste et le bouton qui la met à jour, l'étiquette, le favori.
+/// Les briques des listes de données (Zaaps, Lieux, PNJ) : l'étiquette, le favori, le trajet.
 
-/// La carte du jeu (zaaps et lieux) : sa date, son contenu, sa mise à jour.
-struct SourceCarte: View {
+/// Les données du jeu tirées de DofusDB, en une ligne : la plus ancienne de leurs dates, et le geste qui
+/// relance les quatre (`DonneesDuJeu.actualiser`). Un échec se dit dans la section de la donnée.
+struct LigneDonneesDuJeu: View {
     @ObservedObject private var carte = CarteStore.shared
-    @State private var miseAJour = false
-    @State private var echec: String?
+    @ObservedObject private var quetes = QuetesStore.shared
+    @ObservedObject private var classes = ClassesStore.shared
+    @ObservedObject private var chasse = ChasseModele.shared
+    @State private var enCours = false
 
     var body: some View {
-        Ligne(titre: echec.map { _ in L("zaap.maj.echec") }
-                ?? L("zaap.maj.date", carte.carte.date.formatted(date: .abbreviated, time: .shortened)),
-              etat: L("palette.reglages.carte.contenu", carte.carte.lieux.count, carte.carte.zaaps.count),
-              aide: L("zaap.maj.aide")) {
+        let date = DonneesDuJeu.dateAJour(carte: carte.carte.date, quetes: quetes.quetes?.date, classes: classes.date,
+                                         indices: chasse.dateIndices)
+        Ligne(titre: L("reglages.donneesDuJeu"),
+              etat: date.map { L("donnees.date", $0.formatted(date: .abbreviated, time: .omitted)) },
+              aide: L("donnees.aide")) {
             HStack(spacing: Jetons.espace2) {
-                if miseAJour { ProgressView().controlSize(.small) }
-                Button(L("zaap.maj")) {
-                    miseAJour = true
-                    echec = nil
+                if enCours { ProgressView().controlSize(.small) }
+                Button(L("donnees.actualiser")) {
+                    enCours = true
                     Task {
-                        do { try await carte.mettreAJour() } catch { echec = error.localizedDescription }
-                        miseAJour = false
+                        await DonneesDuJeu.actualiser()
+                        enCours = false
                     }
                 }
-                .disabled(miseAJour)
+                .disabled(enCours)
             }
         }
-    }
-}
-
-/// Les quêtes (et les PNJ qu'elles situent) : date, contenu, mise à jour.
-struct SourceQuetes: View {
-    @ObservedObject private var quetes = QuetesStore.shared
-
-    var body: some View {
-        Ligne(titre: titre,
-              etat: quetes.quetes.map { L("palette.reglages.quetes.contenu", $0.quetes.count, $0.pnjs.count) },
-              aide: L("palette.reglages.quetes.aide")) {
-            HStack(spacing: Jetons.espace2) {
-                if quetes.chargement { ProgressView().controlSize(.small) }
-                Button(L("palette.reglages.quetes.maj")) { Task { try? await quetes.mettreAJour() } }
-                    .disabled(quetes.chargement)
-            }
-        }
-        .onAppear { quetes.preparer() }
-    }
-
-    private var titre: String {
-        if quetes.echec != nil { return L("zaap.maj.echec") }
-        guard let date = quetes.quetes?.date else { return L("palette.reglages.quetes.aucune") }
-        return L("palette.reglages.quetes.date", date.formatted(date: .abbreviated, time: .shortened))
-    }
-}
-
-/// Les classes (noms et emblèmes) : date, contenu, mise à jour.
-struct SourceClasses: View {
-    @ObservedObject private var classes = ClassesStore.shared
-
-    var body: some View {
-        Ligne(titre: titre, etat: L("classes.maj.contenu", classes.catalogue.breeds.count), aide: L("classes.maj.aide")) {
-            HStack(spacing: Jetons.espace2) {
-                if classes.chargement { ProgressView().controlSize(.small) }
-                Button(L("classes.maj")) { Task { try? await classes.mettreAJour() } }
-                    .disabled(classes.chargement)
-            }
-        }
-    }
-
-    private var titre: String {
-        if classes.echec != nil { return L("zaap.maj.echec") }
-        guard let date = classes.date else { return L("classes.maj.aucune") }
-        return L("classes.maj.date", date.formatted(date: .abbreviated, time: .shortened))
-    }
-}
-
-/// Les indices de la chasse au trésor : leur date, ou leur échec — le nom et le geste, sans la cause.
-struct SourceIndices: View {
-    @ObservedObject private var modele = ChasseModele.shared
-
-    var body: some View {
-        if modele.echecIndices != nil, !modele.chargementIndices {
-            Ligne(titre: L("chasse.indices.indisponibles")) {
-                Button(L("commun.reessayer")) { Task { await modele.chargerIndices(forcer: true) } }
-            }
-        } else {
-            Ligne(titre: L("chasse.indices"), etat: source) {
-                HStack(spacing: Jetons.espace2) {
-                    if modele.chargementIndices { ProgressView().controlSize(.small) }
-                    Button(L("chasse.indices.maj")) { Task { await modele.chargerIndices(forcer: true) } }
-                        .disabled(modele.chargementIndices)
-                }
-            }
-        }
-    }
-
-    private var source: String {
-        guard let date = modele.dateIndices else { return L("chasse.indices.aucune") }
-        return L("chasse.indices.date", modele.indices.count,
-                 date.formatted(date: .abbreviated, time: .omitted))
     }
 }
 

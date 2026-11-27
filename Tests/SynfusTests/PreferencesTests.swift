@@ -502,6 +502,17 @@ struct PreferencesTests {
         #expect(!relue(11).lirePosition && !relue(11).lireCombat)
     }
 
+    @Test("La visée du Comte, éteinte à l'ancien défaut, s'allume ; éteinte après, elle le reste")
+    func viseeAllumee() {
+        func relue(_ generation: Int) -> Preferences {
+            let ancien = #"{"characterOrder":[],"hotKeys":[],"barVisible":true,"showNumbers":true,"slotCount":5,"defaultsVersion":\#(generation),"harebourgVisee":false}"#
+            return Preferences.forTesting(store: StockageMemoire([Preferences.key: Data(ancien.utf8)]))
+        }
+        #expect(relue(11).harebourgVisee)
+        #expect(!relue(12).harebourgVisee)
+        #expect(Preferences.forTesting(store: StockageEnMemoire()).harebourgVisee)
+    }
+
     @Test("Une sauvegarde illisible ramène aux valeurs par défaut")
     func sauvegardeIllisible() {
         let store = StockageMemoire([Preferences.key: Data("pas du JSON".utf8)])
@@ -531,12 +542,12 @@ struct PreferencesTests {
      "arrangeHotKey":{"keyCode":40,"modifiers":256},"attentionAction":"focus",
      "autoCenterBar":false,"barOnlyWithDofus":true,"panneauxSeulementDofus":false,"barOriginX":120.5,"barOriginY":640,
      "barVisible":false,"bossChoisi":"kimbo","nomsBossChoisi":{"fr":"Bouftou Royal"},
-     "harebourgVisee":true,
+     "harebourgVisee":false,
      "marquerLanceurHotKey":{"keyCode":46,"modifiers":2048},
      "boutonsMasques":["quetes","boss","chasse","palette"],"characterOrder":["Amarine","Nelo"],
      "chasseHotKey":{"keyCode":5,"modifiers":2048},
      "cycleNext":{"keyCode":122,"modifiers":0},"cyclePrevious":{"keyCode":120,"modifiers":0},
-     "defaultsVersion":11,"equipeSuivanteHotKey":{"keyCode":17,"modifiers":256},
+     "defaultsVersion":12,"equipeSuivanteHotKey":{"keyCode":17,"modifiers":256},
      "etiquettes":{"1:-78,-41":"Fri 1"},"lieuxFavoris":["lieu:2738"],"pnjsFavoris":["pnj:6309"],
      "paletteHotKey":{"keyCode":47,"modifiers":256},"paletteRecents":["/zaap 5,7"],"paletteTri":"type",
      "paletteFrequentation":{"lieu:2738":{"dernier":12,"fois":3}},"quetesEpinglees":[18,42],"quetesEtape":{"18":2},
@@ -573,7 +584,7 @@ struct PreferencesTests {
 
     /// Vérifie que `prefs` porte exactement les valeurs de `empreinte`.
     private func porteLEmpreinte(_ prefs: Preferences) {
-        #expect(prefs.harebourgVisee)
+        #expect(!prefs.harebourgVisee)
         #expect(prefs.marquerLanceurHotKey == HotKey(keyCode: 46, modifiers: 2048))
         #expect(prefs.characterOrder == ["Amarine", "Nelo"])
         #expect(prefs.hotKeys == Self.raccourcisEmpreinte)
@@ -731,7 +742,7 @@ struct PreferencesTests {
         prefs.bossHotKey = nil
         prefs.bossChoisi = .special(.kimbo)
         prefs.nomsBossChoisi = ["fr": "Bouftou Royal"]
-        prefs.harebourgVisee = true
+        prefs.harebourgVisee = false
         prefs.marquerLanceurHotKey = HotKey(keyCode: 46, modifiers: 2048)
         prefs.boutonsMasques = [.palette, .chasse, .boss, .quetes]
         prefs.lireCombatDerriere = true
@@ -759,8 +770,8 @@ struct PreferencesTests {
         let attendu = """
         {"advanceModifier":"fn","advanceOnClick":false,"attentionAction":"highlight",
          "autoCenterBar":true,"barOnlyWithDofus":false,"panneauxSeulementDofus":true,"panneauxPlies":{},"barVisible":true,"bossChoisi":"harebourg",
-         "boutonsMasques":[],"characterOrder":[],"harebourgVisee":false,
-         "defaultsVersion":11,"equipes":[],"etiquettes":{},"hotKeys":[null],"inviteFormat":"/invite %nom","inviteGroupee":false,
+         "boutonsMasques":[],"characterOrder":[],"harebourgVisee":true,
+         "defaultsVersion":12,"equipes":[],"etiquettes":{},"hotKeys":[null],"inviteFormat":"/invite %nom","inviteGroupee":false,
          "killFrozenClients":true,"lireCombat":true,"aideHuppermage":true,"lireCombatDerriere":false,"lirePosition":true,"menuBarIcon":"logo","iconeApp":{"motif":"oeuf","fond":"transparent"},"theme":{"teinte":260,"fond":{"accorde":{}},"suivreLeSysteme":true,"clarte":200,"clarteClaire":200,"clarteSombre":800},
          "reduirePersosInactifs":false,"showClasses":true,"showNumbers":true,"showPreviewOnHover":false,
          "signalerBascule":true,"zaapAuto":false,

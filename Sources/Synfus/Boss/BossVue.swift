@@ -89,8 +89,8 @@ struct BossVue: View {
     }
 
     /// Le menu du titre : les boss à mécanique, le boss de donjon suivi s'il
-    /// en est un, coché, puis la palette pour en chercher un autre.
-    private static func menu() -> NSMenu {
+    /// en est un, coché, la visée du Comte (son seul réglage), puis la palette pour en chercher un autre.
+    static func menu() -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
         let choisi = Preferences.shared.bossChoisi
@@ -104,6 +104,13 @@ struct BossVue: View {
             menu.addItem(item)
         }
         menu.addItem(.separator())
+        // Le même réglage que En jeu ▸ Sur le jeu : un seul, qui se coupe ici sans quitter le combat.
+        if choisi.special == .harebourg {
+            let visee = CibleMenu.shared.element(L("boss.visee")) { Preferences.shared.harebourgVisee.toggle() }
+            visee.image = NSImage(systemSymbolName: "scope", accessibilityDescription: nil)
+            visee.state = Preferences.shared.harebourgVisee ? .on : .off
+            menu.addItem(visee)
+        }
         let nouveau = CibleMenu.shared.element(L("boss.nouveauCombat")) { AideBoss.shared.nouveauCombat() }
         nouveau.image = NSImage(systemSymbolName: "arrow.counterclockwise", accessibilityDescription: nil)
         nouveau.isEnabled = AideBoss.shared.aDuNote

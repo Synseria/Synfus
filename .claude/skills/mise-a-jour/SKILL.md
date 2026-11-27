@@ -110,8 +110,9 @@ gardé par le collecteur tant qu'il suit `usage.[a-z0-9_]+` (de même `reglage.*
 
 ## Données du jeu — `App/DonneesDuJeu.swift`
 
-Carte, cartes intérieures, quêtes et classes : lues au lancement par leurs stores, puis
+Carte, cartes intérieures, quêtes, classes et indices de chasse : lues au lancement par leurs stores, puis
 `DonneesDuJeu` les revoit chaque jour ; chacune ne se retélécharge que passée
-`DofusDB.peremption` (30 jours). Indices de chasse et fiches « Où trouver » : à la demande,
-30 jours ; almanax : les sept jours d'une semaine, à l'entrée de sa vue. Une nouvelle source DofusDB gardée sur disque s'ajoute à
-`DonneesDuJeu.rafraichir`.
+`DofusDB.peremption` (30 jours). Fiches « Où trouver » : à la demande, 30 jours ; almanax : les sept jours d'une semaine, à l'entrée de sa vue. Une nouvelle source DofusDB gardée sur disque s'ajoute à
+`DonneesDuJeu.rafraichir`. Le geste de l'utilisateur est une seule ligne, Général ▸ Avancé
+(`LigneDonneesDuJeu` : « à jour le <plus ancienne date> » + « Actualiser » = `DonneesDuJeu.actualiser`,
+qui force les quatre) ; un échec se dit dans la section de la donnée (Lieux, Classes, panneau de chasse).

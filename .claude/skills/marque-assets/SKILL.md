@@ -10,7 +10,7 @@ user-invocable: false
 
 - **Une règle, deux données** : `DofusClass.integrees` (19 classes : identifiant DofusDB, noms
   fr/en/es, couleur) est la reconnaissance hors ligne et la seule source des couleurs ;
-  `ClassesDofusDB` télécharge `breeds` (au démarrage si plus de 30 jours, ou « Mettre à jour »),
+  `ClassesDofusDB` télécharge `breeds` (au démarrage si plus de 30 jours, ou « Actualiser » de Général ▸ Avancé),
   le garde dans `Application Support/Synfus/Classes.json` (format versionné) et
   `ClassesDofusDB.catalogue` fusionne — c'est le seul endroit qui combine les deux.
 - Fusion par **identifiant DofusDB** : une classe connue garde sa **clé** (nom de fichier des
@@ -30,7 +30,7 @@ user-invocable: false
 - Ordre (`DofusClass.provenance`, pur) : l'icône de l'utilisateur
   (`Application Support/Synfus/Classes/<clé>.png`, l'unique état modifiable, import réencodé en
   PNG 128 px), sinon l'emblème DofusDB via `ImagesDofusDB` (caches, demandé une fois par
-  lancement ; « Mettre à jour » le redemande avec `recharger`, l'ancien reste si le réseau manque).
+  lancement ; « Actualiser » (`DonneesDuJeu.actualiser`) le redemande avec `recharger`, l'ancien reste si le réseau manque).
 - L'onglet Classes montre la provenance (« DofusDB » / « La tienne ») ; seule la tienne se retire.
 - Garder la mention « Certaines illustrations sont la propriété d'Ankama Studio et de Dofus —
   Tous droits réservés ».
