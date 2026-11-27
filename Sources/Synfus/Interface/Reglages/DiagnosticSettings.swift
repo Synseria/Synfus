@@ -14,6 +14,7 @@ struct BlocsDiagnostic: View {
     @ObservedObject private var lecture = DiagnosticLecture.shared
     @ObservedObject private var prefs = Preferences.shared
     @ObservedObject private var visee = ViseePanel.shared
+    @ObservedObject private var mesuresVisee = DiagnosticVisee.shared
     @ObservedObject private var classes = ClassesStore.shared
     @State private var depliees: Set<String>
     @StateObject private var copie = SignalCopie()
@@ -26,6 +27,7 @@ struct BlocsDiagnostic: View {
         if prefs.harebourgVisee {
             Bloc(L("boss.visee")) {
                 Ligne(titre: L("boss.visee.etat"), etat: ViseePanel.libelle(visee.inactive)) { EmptyView() }
+                Ligne(titre: L("boss.visee.releves"), etat: DiagnosticVisee.libelle(mesuresVisee.mesures)) { EmptyView() }
             }
         }
         arrangementSection

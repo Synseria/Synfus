@@ -217,10 +217,14 @@ final class ViseePanel: ObservableObject {
         let recaler = tourCale.map { $0.perso != perso || $0.tour != tour } ?? true
         let connue = grille
 
-        //Capture et lecture hors du fil principal
+        //Capture et lecture hors du fil principal, chronométrées
+        let debut = Date()
         guard let capture = await LecteurEcran.shared.imageDevant(region: .entiere) else { return }
+        let capturee = Date()
         let lu = await Task.detached(priority: .userInitiated) { Self.lirePlateau(capture, recaler: recaler, connue: connue) }.value
         let taille = CGSize(width: capture.width, height: capture.height)
+        DiagnosticVisee.shared.releve(perso: perso, tour: tour, capture: capturee.timeIntervalSince(debut),
+                                      calcul: Date().timeIntervalSince(capturee), contour: lu.pivot != nil)
 
         //Grille retrouvée : gardée si elle coïncide avec celle en place, pivots compris
         if let trouvee = lu.trouvee {
@@ -256,6 +260,7 @@ final class ViseePanel: ObservableObject {
         case .marquer(let position):
             //Pivot confirmé, ou repris de la dernière case vue
             AideBoss.shared.marquer(position, perso: perso)
+            DiagnosticVisee.shared.pivotTrouve()
         case .oublier:
             //Le perso a bougé : l'ancien pivot ne se dessine plus
             AideBoss.shared.oublierPivot(perso)
@@ -333,6 +338,77 @@ final class ViseePanel: ObservableObject {
         case .horsDuJeu: L("boss.visee.inactive.horsDuJeu")
         case .horsPortee: L("boss.visee.inactive.horsPortee")
         }
+    }
+}
+
+/**
+ * Mesures des relevés du plateau - Cadence, captures et délai du pivot, pour le Diagnostic
+ *
+ * À part de `ViseePanel` : publiées à chaque relevé, elles ne font pas redessiner le calque.
+ */
+@MainActor
+final class DiagnosticVisee: ObservableObject {
+    static let shared = DiagnosticVisee()
+
+    /** Mesures publiées : sur les relevés de la dernière seconde, et le délai du pivot au tour en cours **/
+    struct Mesures: Equatable {
+        var relevesParSeconde = 0
+        var partContour = 0.0
+        var captureMs = 0
+        var calculMs = 0
+        var delaiPivot: TimeInterval?
+    }
+
+    @Published private(set) var mesures = Mesures()
+    /** Relevés de la dernière seconde : date et contour vu **/
+    private var recents: [(date: Date, contour: Bool)] = []
+    /** Tour en cours et son début **/
+    private var tour: (perso: String, numero: Int?, debut: Date)?
+
+    private init() {}
+
+    /**
+     * Relevé fait - Cadence, part des relevés qui ont vu le contour, durées
+     */
+    func releve(perso: String, tour numero: Int?, capture: TimeInterval, calcul: TimeInterval, contour: Bool) {
+        //Nouveau tour : son début, pivot à retrouver
+        let maintenant = Date()
+        if tour.map({ $0.perso != perso || $0.numero != numero }) ?? true {
+            tour = (perso, numero, maintenant)
+            mesures.delaiPivot = nil
+        }
+
+        //Relevés de la dernière seconde
+        recents.append((maintenant, contour))
+        recents.removeAll { maintenant.timeIntervalSince($0.date) > 1 }
+
+        //Mesures publiées
+        mesures.relevesParSeconde = recents.count
+        mesures.partContour = Double(recents.filter(\.contour).count) / Double(recents.count)
+        mesures.captureMs = Int((capture * 1000).rounded())
+        mesures.calculMs = Int((calcul * 1000).rounded())
+    }
+
+    /**
+     * Pivot marqué par un relevé - Délai depuis le début du tour, le premier seulement
+     */
+    func pivotTrouve() {
+        //Arrêt hors tour ou délai déjà mesuré
+        guard let tour, mesures.delaiPivot == nil else { return }
+
+        //Délai depuis le début du tour
+        mesures.delaiPivot = Date().timeIntervalSince(tour.debut)
+    }
+
+    /**
+     * Libellé des mesures - Une ligne du Diagnostic
+     */
+    static func libelle(_ m: Mesures) -> String {
+        //Délai du pivot, ou tiret tant qu'il n'est pas trouvé
+        let pivot = m.delaiPivot.map { $0.formatted(.number.precision(.fractionLength(1))) } ?? "–"
+
+        //Retour du libellé
+        return L("boss.visee.mesures", m.relevesParSeconde, Int((m.partContour * 100).rounded()), m.captureMs, m.calculMs, pivot)
     }
 }
 

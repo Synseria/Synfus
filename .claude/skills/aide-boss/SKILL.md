@@ -42,8 +42,9 @@ Synfus lit l'écran et affiche ; viser et lancer restent au joueur (CGU : aucun 
 - Réglage `harebourgVisee`, allumé par défaut (génération 12), un seul : En jeu ▸ Sur le jeu et l’entrée « Visée sur le plateau » du menu du titre du panneau (Comte seulement) l’écrivent. Le calque ne fait que dessiner : `CalqueSurJeu`
   (commun avec la forgemagie), posé sur le contenu de la fenêtre du perso devant (`FenetreJeu`).
 - **Relevé du plateau** (`PlateauCombat`, `PorteeSort`, purs ; `ViseePanel.relever`, en boucle pendant
-  le tour, 120 ms entre deux relevés : capture ~20 ms, calcul 1 à 2 ms en Release — une lenteur ne
-  peut venir que d'une cadence) : la grille est retrouvée à chaque tour par la périodicité des joints (énergie des
+  le tour, 120 ms entre deux relevés ; en Release, conversion de l'image ~20 ms, grille, case active et
+  portée 1 à 2 ms ; la capture elle-même se mesure en jeu, Diagnostic ▸ Visée ▸ Relevés
+  (`DiagnosticVisee` : relevés par seconde, part avec contour vu, capture, calcul, délai du pivot)) : la grille est retrouvée à chaque tour par la périodicité des joints (énergie des
   bords projetée sur `x + 2y` et `2y − x`, autocorrélation, repli lissé sur la portée de la mesure —
   un joint répond par deux pics ; demi-période vérifiée). Une grille qui coïncide avec celle en place
   (`GrilleIso.coincide` : l'origine retrouvée tombe sur une autre case) la laisse, pivots compris ;
