@@ -25,9 +25,10 @@ contenu (`Tools/notes-de-version.sh`), et `sh build.sh --publish` refuse une ver
   échecs, et conseille les runes vers le jet parfait ou la cible choisie, avec un score ; la rune
   conseillée est entourée sur le jeu. Après un clic dans l'atelier, il relit aussitôt (« Lecture… »).
   Il ne pose ni ne fusionne jamais rien.
-- **Comte Harebourg** : sa vie lue au survol ; **visée sur le plateau** (Réglages → Aides, éteinte
-  par défaut) : sort préparé et case à portée, la case où retombe le sort, en rouge s'il part hors
-  de la zone. Plateau et case du perso sont lus seuls, rien à calibrer.
+- **Comte Harebourg** : sa vie lue au survol ; **visée sur le plateau** (menu « ⋯ » de son panneau,
+  allumée par défaut) : sort préparé et case à portée, la case où retombe le sort, en rouge s'il part
+  hors de la zone. Plateau et case du perso sont lus seuls, rien à calibrer ; la case du perso suit
+  ses déplacements en quelques dixièmes de seconde.
 
 ### Améliorations
 

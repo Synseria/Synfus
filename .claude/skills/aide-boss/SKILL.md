@@ -41,8 +41,9 @@ Synfus lit l'écran et affiche ; viser et lancer restent au joueur (CGU : aucun 
 
 - Réglage `harebourgVisee`, allumé par défaut (génération 12), un seul : En jeu ▸ Sur le jeu et l’entrée « Visée sur le plateau » du menu du titre du panneau (Comte seulement) l’écrivent. Le calque ne fait que dessiner : `CalqueSurJeu`
   (commun avec la forgemagie), posé sur le contenu de la fenêtre du perso devant (`FenetreJeu`).
-- **Relevé du plateau** (`PlateauCombat`, `PorteeSort`, purs ; `ViseePanel.relever`, deux captures par
-  seconde au plus, pendant le tour) : la grille est retrouvée à chaque tour par la périodicité des joints (énergie des
+- **Relevé du plateau** (`PlateauCombat`, `PorteeSort`, purs ; `ViseePanel.relever`, en boucle pendant
+  le tour, 120 ms entre deux relevés : capture ~20 ms, calcul 1 à 2 ms en Release — une lenteur ne
+  peut venir que d'une cadence) : la grille est retrouvée à chaque tour par la périodicité des joints (énergie des
   bords projetée sur `x + 2y` et `2y − x`, autocorrélation, repli lissé sur la portée de la mesure —
   un joint répond par deux pics ; demi-période vérifiée). Une grille qui coïncide avec celle en place
   (`GrilleIso.coincide` : l'origine retrouvée tombe sur une autre case) la laisse, pivots compris ;
@@ -50,7 +51,11 @@ Synfus lit l'écran et affiche ; viser et lancer restent au joueur (CGU : aucun 
   case dont le losange porte le liseré blanc et creux du perso actif (côtés du bas surtout, que le
   perso masque moins ; intérieur et pourtour non blancs ; points bordés de rouge écartés — le liseré
   de la case visée ; cases du plateau seulement, `grilleLocale` ; nette avance sur la suivante),
-  retenue à la seconde lecture identique, et seulement sans sort préparé (il masque le liseré).
+  suivi par `SuiviPivot` (pur) : retenue à la seconde lecture identique ; vue ailleurs une seule fois,
+  l'ancien pivot s'oublie (le perso a bougé : rien plutôt que faux) ; sort préparé (il masque le
+  liseré), la dernière case vue devient le pivot. Le centre de la portée bleue ne donne pas le
+  lanceur : une grande portée couvre la carte, son centre de symétrie est celui de la carte (essayé
+  sur trois captures).
 - **Portée** (`PorteeSort`) : le jeu teinte de bleu les cases à portée, foncé avec ligne de vue,
   clair sans. Le sol change d'une carte à l'autre : une case n'est bleuie que comparée à elle-même
   sans sort (la référence, reprise à chaque lecture sans sort). Cinq taches par case (centre, près

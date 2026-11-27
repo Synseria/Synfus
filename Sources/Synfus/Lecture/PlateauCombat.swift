@@ -9,12 +9,22 @@ struct ImageRVB: Sendable, Equatable {
     let height: Int
     /// `height` lignes de `width` pixels de 4 octets (R, V, B, A).
     let pixels: [UInt8]
+    /** Luminance de chaque pixel, calculée une fois : la grille la relit quatre fois par pixel **/
+    private let lumas: [Int16]
 
     init(width: Int, height: Int, pixels: [UInt8]) {
         precondition(pixels.count == width * height * 4)
         self.width = width
         self.height = height
         self.pixels = pixels
+        lumas = pixels.withUnsafeBufferPointer { p in
+            [Int16](unsafeUninitializedCapacity: width * height) { l, compte in
+                for i in 0..<(width * height) {
+                    l[i] = Int16((Int(p[4 * i]) * 299 + Int(p[4 * i + 1]) * 587 + Int(p[4 * i + 2]) * 114) / 1000)
+                }
+                compte = width * height
+            }
+        }
     }
 
     /// Rendu sRGB 8 bits par CoreGraphics, à `hauteur` lignes au plus : la
@@ -42,10 +52,7 @@ struct ImageRVB: Sendable, Equatable {
         return (Int(pixels[i]), Int(pixels[i + 1]), Int(pixels[i + 2]))
     }
 
-    @inline(__always) func luma(_ x: Int, _ y: Int) -> Int {
-        let p = rvb(x, y)
-        return (p.r * 299 + p.v * 587 + p.b * 114) / 1000
-    }
+    @inline(__always) func luma(_ x: Int, _ y: Int) -> Int { Int(lumas[y * width + x]) }
 }
 
 /// Le plateau de combat retrouvé sur une capture, sans calibrage : la grille
