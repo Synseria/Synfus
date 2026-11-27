@@ -13,6 +13,14 @@ struct ViseeHarebourg: Equatable, Sendable {
 
     func lanceur(_ perso: String) -> GrilleIso.Case? { lanceurs[perso] }
 
+    /**
+     * Oubli du pivot d'un perso - Il a bougé, sa nouvelle case n'est pas encore sûre
+     */
+    mutating func oublier(_ perso: String) {
+        //Retrait du pivot
+        lanceurs[perso] = nil
+    }
+
     // MARK: - Arrivée
 
     struct Arrivee: Equatable, Sendable {

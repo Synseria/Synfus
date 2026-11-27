@@ -195,6 +195,18 @@ final class AideBoss: ObservableObject {
     /// Une autre grille : les cases des pivots ne désignent plus les mêmes.
     func oublierPivots() { visee = ViseeHarebourg() }
 
+    /**
+     * Oubli du pivot d'un perso - Il a quitté sa case
+     */
+    func oublierPivot(_ perso: String) {
+        //Arrêt si le perso n'a pas de pivot
+        guard visee.lanceur(perso) != nil else { return }
+
+        //Retrait du pivot et dessin revu
+        visee.oublier(perso)
+        ViseePanel.shared.revoir()
+    }
+
     /// Le pivot de la visée : marqué au raccourci, ou trouvé sur l'écran.
     func marquer(_ position: GrilleIso.Case, perso: String) {
         guard visee.lanceur(perso) != position else { return }
