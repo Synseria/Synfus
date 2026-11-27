@@ -1,7 +1,7 @@
 import Foundation
 
 /// Les données du jeu tirées de DofusDB — carte, cartes intérieures, quêtes,
-/// classes — relues au lancement par leurs stores, puis revues chaque jour :
+/// classes, indices de chasse — relues au lancement par leurs stores, puis revues chaque jour :
 /// chacune se redemande si elle a passé `DofusDB.peremption`. Sans ce tour,
 /// un Synfus jamais relancé garderait des données de plusieurs mois.
 @MainActor
@@ -20,5 +20,6 @@ enum DonneesDuJeu {
         CarteStore.shared.rafraichir()
         QuetesStore.shared.preparer()
         ClassesStore.shared.rafraichir()
+        Task { await ChasseModele.shared.chargerIndices() }
     }
 }
