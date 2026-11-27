@@ -105,6 +105,12 @@ panneau est montré et l'écran déjà autorisé (`QuetePanel` → `suivreQuetes
 
 ## Détection des zones — `DetectionZones` (pur), `AutoCalibrage`
 
+- **Zone retrouvée seule** (`ZonesRetrouvees`, règle pure `EssaisDeZone`) : une lecture de chasse, de
+  quêtes ou de vie qui ne rend rien lance `AutoCalibrage` sur le contenu du perso devant et pose la zone
+  du genre trouvée, puis relit ; une fois par genre et par taille de capture (un OCR du contenu entier
+  coûte), de nouveau sur « Réessayer ». Les panneaux montrent l'état (`LigneZoneRetrouvee`) et
+  n'envoient plus aux Réglages. « Combattant survolé » n'est pas détectable.
+
 « Détecter » (onglet Lecture, et par genre dans la feuille de calibrage, sur sa capture) : le
 contenu entier capturé (`AutoCalibrage.capturer`, seul chemin des captures de calibrage), son
 OCR (`MoteurOCR.textes` : texte et cadre en fractions), puis chaque élément reconnu à ce qu'il

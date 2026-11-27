@@ -36,13 +36,12 @@ enum MenuQuetes {
 
     /// Ce que le joueur fait pour que le suivi se lise.
     enum Geste: Equatable {
-        case autoriser, calibrer, reessayer, relire
+        case autoriser, retrouver, reessayer, relire
 
         var titre: String {
             switch self {
             case .autoriser: L("autorisation.autoriser")
-            case .calibrer: L("quete.suivi.calibrer")
-            case .reessayer, .relire: L("commun.reessayer")
+            case .retrouver, .reessayer, .relire: L("commun.reessayer")
             }
         }
     }
@@ -66,7 +65,7 @@ enum MenuQuetes {
             case .sansAutorisation: .autoriser
             case .sansPerso: nil
             case .captureImpossible: .relire
-            case .zone: .calibrer
+            case .zone: .retrouver
             case .indisponible: .reessayer
             }
         }

@@ -111,7 +111,7 @@ struct PanneauQuetesTests {
         #expect(P.de(.sansQuetes, autorise: true) == .indisponible)
         #expect(P.de(.lu, autorise: false) == nil)
         #expect(P.sansPerso.geste == nil)
-        #expect([P.sansAutorisation, .captureImpossible, .zone, .indisponible].map(\.geste) == [.autoriser, .relire, .calibrer, .reessayer])
+        #expect([P.sansAutorisation, .captureImpossible, .zone, .indisponible].map(\.geste) == [.autoriser, .relire, .retrouver, .reessayer])
     }
 
     @Test("Ce que l'en-tête redemande à chaque rendu ne se refait que si la case, les quêtes, la langue ou la carte changent")

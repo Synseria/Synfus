@@ -183,12 +183,15 @@ struct HarebourgVue: View {
         }
     }
 
-    /// Sous les contrôles : l'accès au calibrage, quand le combat n'a rien rendu.
+    /// Sous les contrôles, quand le combat n'a rendu aucune vie : sa zone
+    /// recherchée seule une fois (`ZonesRetrouvees`), puis « Réessayer ».
     @ViewBuilder
     private var attenteLecture: some View {
         if lecteur.persoDevant.flatMap({ lecteur.combats[$0] })?.enCombat == true, aide.vieLue == nil {
-            Button(L("lecture.ouvrir")) { SettingsWindowController.shared.show(onglet: .propre(.lecture)) }
-                .buttonStyle(BoutonBorde())
+            LigneZoneRetrouvee(genre: .vie, rienLu: nil) {
+                Task { await ZonesRetrouvees.shared.retrouver(.vie, forcer: true) }
+            }
+            .task { await ZonesRetrouvees.shared.retrouver(.vie) }
         }
     }
 
