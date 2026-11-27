@@ -412,17 +412,17 @@ struct PreferencesTests {
         #expect(relues.toggleBar == HotKey(keyCode: 11, modifiers: UInt32(cmdKey) | UInt32(shiftKey)))
     }
 
-    @Test("La lecture de l'écran est éteinte par défaut, et ses zones se relisent")
+    @Test("La lecture de l'écran est allumée par défaut, et ses réglages se relisent")
     func lectureEcranPersistee() {
         let (prefs, store) = neuves()
-        #expect(prefs.lirePosition == false)
-        #expect(prefs.lireCombat == false)
+        #expect(prefs.lirePosition == true)
+        #expect(prefs.lireCombat == true)
         #expect(prefs.zonePosition == nil)
-        prefs.lireCombat = true
+        prefs.lireCombat = false
         prefs.zoneCombat = ZoneEcran(x: 0.1, y: 0.8, largeur: 0.2, hauteur: 0.1)
 
         let relues = Preferences.forTesting(store: store)
-        #expect(relues.lireCombat == true)
+        #expect(relues.lireCombat == false)
         #expect(relues.zoneCombat == ZoneEcran(x: 0.1, y: 0.8, largeur: 0.2, hauteur: 0.1))
         #expect(relues.zonePosition == nil)
     }
@@ -492,6 +492,16 @@ struct PreferencesTests {
         #expect(relu(8) == 8)
     }
 
+    @Test("Les lectures éteintes à l'ancien défaut s'allument ; éteintes après, elles le restent")
+    func lecturesAllumees() {
+        func relue(_ generation: Int) -> Preferences {
+            let ancien = #"{"characterOrder":[],"hotKeys":[],"barVisible":true,"showNumbers":true,"slotCount":5,"defaultsVersion":\#(generation),"lirePosition":false,"lireCombat":false}"#
+            return Preferences.forTesting(store: StockageMemoire([Preferences.key: Data(ancien.utf8)]))
+        }
+        #expect(relue(10).lirePosition && relue(10).lireCombat)
+        #expect(!relue(11).lirePosition && !relue(11).lireCombat)
+    }
+
     @Test("Une sauvegarde illisible ramène aux valeurs par défaut")
     func sauvegardeIllisible() {
         let store = StockageMemoire([Preferences.key: Data("pas du JSON".utf8)])
@@ -526,7 +536,7 @@ struct PreferencesTests {
      "boutonsMasques":["quetes","boss","chasse","palette"],"characterOrder":["Amarine","Nelo"],
      "chasseHotKey":{"keyCode":5,"modifiers":2048},
      "cycleNext":{"keyCode":122,"modifiers":0},"cyclePrevious":{"keyCode":120,"modifiers":0},
-     "defaultsVersion":10,"equipeSuivanteHotKey":{"keyCode":17,"modifiers":256},
+     "defaultsVersion":11,"equipeSuivanteHotKey":{"keyCode":17,"modifiers":256},
      "etiquettes":{"1:-78,-41":"Fri 1"},"lieuxFavoris":["lieu:2738"],"pnjsFavoris":["pnj:6309"],
      "paletteHotKey":{"keyCode":47,"modifiers":256},"paletteRecents":["/zaap 5,7"],"paletteTri":"type",
      "paletteFrequentation":{"lieu:2738":{"dernier":12,"fois":3}},"quetesEpinglees":[18,42],"quetesEtape":{"18":2},
@@ -750,8 +760,8 @@ struct PreferencesTests {
         {"advanceModifier":"fn","advanceOnClick":false,"attentionAction":"highlight",
          "autoCenterBar":true,"barOnlyWithDofus":false,"panneauxSeulementDofus":true,"panneauxPlies":{},"barVisible":true,"bossChoisi":"harebourg",
          "boutonsMasques":[],"characterOrder":[],"harebourgVisee":false,
-         "defaultsVersion":10,"equipes":[],"etiquettes":{},"hotKeys":[null],"inviteFormat":"/invite %nom","inviteGroupee":false,
-         "killFrozenClients":true,"lireCombat":false,"aideHuppermage":true,"lireCombatDerriere":false,"lirePosition":false,"menuBarIcon":"logo","iconeApp":{"motif":"oeuf","fond":"transparent"},"theme":{"teinte":260,"fond":{"accorde":{}},"suivreLeSysteme":true,"clarte":200,"clarteClaire":200,"clarteSombre":800},
+         "defaultsVersion":11,"equipes":[],"etiquettes":{},"hotKeys":[null],"inviteFormat":"/invite %nom","inviteGroupee":false,
+         "killFrozenClients":true,"lireCombat":true,"aideHuppermage":true,"lireCombatDerriere":false,"lirePosition":true,"menuBarIcon":"logo","iconeApp":{"motif":"oeuf","fond":"transparent"},"theme":{"teinte":260,"fond":{"accorde":{}},"suivreLeSysteme":true,"clarte":200,"clarteClaire":200,"clarteSombre":800},
          "reduirePersosInactifs":false,"showClasses":true,"showNumbers":true,"showPreviewOnHover":false,
          "signalerBascule":true,"zaapAuto":false,
          "zaapGainMinimal":1,"zaapDuJeu":true,"zaapIntercalees":"/a","canalDeMiseAJour":"stable","partagerStatistiques":true,"zaapsAjoutes":[],"zaapsChoix":{},"zaapsFavoris":[],"zaapsVueCarte":true,

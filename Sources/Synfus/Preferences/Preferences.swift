@@ -94,13 +94,14 @@ final class Preferences: ObservableObject {
     @Published var partagerStatistiques: Bool = true { didSet { save() } }
 
     /// Lire la position du perso (coordonnées de la carte, en haut à gauche
-    /// de la fenêtre) par OCR. Désactivé par défaut : il faut l'autorisation
-    /// « Enregistrement de l'écran », jamais demandée d'office.
-    @Published var lirePosition: Bool = false { didSet { save() } }
+    /// de la fenêtre) par OCR. Allumé : la lecture commence dès que
+    /// l'autorisation « Enregistrement de l'écran » est accordée, jamais
+    /// demandée d'office (`LecteurEcran` ne capture rien sans elle).
+    @Published var lirePosition: Bool = true { didSet { save() } }
 
     /// Détecter le combat — bouton « Fin de tour » rose, gris ou absent — par
-    /// la même lecture de l'écran. Désactivé par défaut, pour la même raison.
-    @Published var lireCombat: Bool = false { didSet { save() } }
+    /// la même lecture de l'écran. Allumé, pour la même raison.
+    @Published var lireCombat: Bool = true { didSet { save() } }
     /// Le tableau des combinaisons élémentaires sur le jeu, en combat avec un Huppermage.
     @Published var aideHuppermage: Bool = true { didSet { save() } }
     /// Lire aussi le combat des persos qui ne sont pas devant (fenêtrés).
@@ -407,7 +408,7 @@ final class Preferences: ObservableObject {
     /// reprise correspondante dans `adoptDefaults` — chaque fois que les défauts
     /// changent, sans quoi les installations existantes resteraient sur les
     /// anciens à jamais.
-    static let defaultsVersion = 10
+    static let defaultsVersion = 11
 
     /// Les défauts de la génération 1, ceux qu'une installation existante peut
     /// encore porter sans que l'utilisateur les ait choisis. Seules ces
@@ -492,6 +493,11 @@ final class Preferences: ObservableObject {
             }
         }
         if from < 10, zaapGainMinimal == Self.legacyZaapGainMinimal { zaapGainMinimal = ItineraireZaap.gainParDefaut }
+        // Les lectures éteintes par défaut jusqu'à la génération 10 : à l'ancien défaut, elles s'allument.
+        if from < 11 {
+            if !lirePosition { lirePosition = true }
+            if !lireCombat { lireCombat = true }
+        }
         return true
     }
 
