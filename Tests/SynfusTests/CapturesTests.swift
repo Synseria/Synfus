@@ -769,6 +769,11 @@ struct CapturesTests {
             .background(Color(nsColor: .windowBackgroundColor))
             .environment(\.colorScheme, Self.schema)
         try ecrire(vue, vers: dossier.appending(path: "diagnostic-fenetres.png"))
+        let donnees = PageReglages { Bloc { LigneDonneesDuJeu() } }
+            .frame(width: Jetons.largeurReglages, height: 120)
+            .background(Color(nsColor: .windowBackgroundColor))
+            .environment(\.colorScheme, Self.schema)
+        try ecrire(donnees, vers: dossier.appending(path: "donnees-du-jeu.png"))
     }
 
     @Test("Capture de la fenêtre À propos", .enabled(if: dossier != nil))
