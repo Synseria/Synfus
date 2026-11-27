@@ -11,7 +11,7 @@ struct EnJeuSettings: View {
     @State private var calibrage: GenreLecture?
     @State private var detection: Task<Void, Never>?
     @State private var decompte: Int?
-    @State private var resultat: String?
+    @State private var issue: IssueDetection?
 
     var body: some View {
         PageASections(.enJeu) { section in
@@ -85,8 +85,13 @@ struct EnJeuSettings: View {
     private var avance: some View {
         Bloc(L("lecture.zones"), aide: L("lecture.zones.aide")) {
             LigneAutorisationSiManquante()
-            if let resultat {
-                Text(resultat).foregroundStyle(Color.jeton(\.encre2)).rangee()
+            if case .echec(let message) = issue {
+                Text(message).foregroundStyle(Color.jeton(\.encre2)).rangee()
+            } else if issue?.rienReconnu == true {
+                Ligne(titre: L("lecture.detecter.rien")) {
+                    Button(L("commun.reessayer")) { detecter() }
+                        .disabled(manager.clients.isEmpty || detection != nil)
+                }
             }
             ForEach(GenreLecture.allCases) { genre in
                 ligneZone(genre)
@@ -147,12 +152,21 @@ struct EnJeuSettings: View {
         }
     }
 
-    /// Une zone : son nom, « Automatique » ou « Calibrée », « Calibrer ».
+    /// Une zone : son nom, ce que « Détecter » vient d'en faire — « Retrouvée » ou « Pas à l'écran » —, puis son
+    /// état durable, « Automatique » ou « Calibrée », et « Calibrer ».
     private func ligneZone(_ genre: GenreLecture) -> some View {
-        Ligne(titre: genre.libelle,
-              etat: prefs[keyPath: genre.reglage] == nil ? L("lecture.zone.automatique") : L("lecture.zone.calibree"),
-              aide: genre == .position ? L("diagnostic.lecture.aide") : nil) {
-            Button(L("lecture.calibrer")) { calibrage = genre }
+        let durable = prefs[keyPath: genre.reglage] == nil ? L("lecture.zone.automatique") : L("lecture.zone.calibree")
+        let detectee = issue?.etat(de: genre)
+        return Ligne(titre: genre.libelle, etat: detectee == nil ? durable : nil,
+                     aide: genre == .position ? L("diagnostic.lecture.aide") : nil) {
+            HStack(spacing: Jetons.espace2) {
+                switch detectee {
+                case .retrouvee: Badge(texte: L("lecture.zone.retrouvee"), ton: .succes, point: true)
+                case .pasAEcran: Badge(texte: L("lecture.zone.pasAEcran"))
+                case nil: EmptyView()
+                }
+                Button(L("lecture.calibrer")) { calibrage = genre }
+            }
         }
     }
 
@@ -161,17 +175,17 @@ struct EnJeuSettings: View {
     private func detecter() {
         previews.refreshAuthorization()
         guard previews.authorized else { previews.requestAuthorization(); return }
-        resultat = nil
+        issue = nil
         detection = Task {
             defer { detection = nil }
             guard await AutoCalibrage.decompter(tic: { decompte = $0 }) else { return }
             switch await AutoCalibrage.capturer() {
             case .failure(let echec):
-                resultat = echec.message
+                issue = .echec(echec.message)
             case .success(let image):
                 let zones = await AutoCalibrage.detecter(sur: image)
                 AutoCalibrage.appliquer(zones, capture: image)
-                resultat = Self.resume(zones)
+                issue = IssueDetection(zones)
             }
             // Le joueur est dans le jeu : on lui rend le résultat.
             SettingsWindowController.shared.show()
@@ -182,15 +196,6 @@ struct EnJeuSettings: View {
         detection?.cancel()
         detection = nil
         decompte = nil
-    }
-
-    /// Ce qui a été trouvé, ce qui n'était pas à l'écran.
-    private static func resume(_ zones: [GenreLecture: ZoneEcran]) -> String {
-        let trouvees = GenreLecture.allCases.filter { zones[$0] != nil }.map(\.libelle)
-        let absentes = GenreLecture.allCases.filter { zones[$0] == nil }.map(\.libelle)
-        guard !trouvees.isEmpty else { return L("lecture.detecter.rien") }
-        guard !absentes.isEmpty else { return L("lecture.detecter.tout", trouvees.joined(separator: ", ")) }
-        return L("lecture.detecter.resultat", trouvees.joined(separator: ", "), absentes.joined(separator: ", "))
     }
 
     private func activation(_ chemin: ReferenceWritableKeyPath<Preferences, Bool>) -> Binding<Bool> {

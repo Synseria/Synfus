@@ -65,3 +65,21 @@ enum AutoCalibrage {
         }
     }
 }
+
+/// Ce que « Détecter » vient de rendre, lu zone par zone (pur) : retrouvée, ou pas à l'écran — sauf si la
+/// capture a échoué ou que rien n'a été reconnu, que le bloc dit une fois.
+enum IssueDetection: Equatable {
+    case echec(String)
+    case zones(Set<GenreLecture>)
+
+    enum EtatDeZone: Equatable { case retrouvee, pasAEcran }
+
+    init(_ zones: [GenreLecture: ZoneEcran]) { self = .zones(Set(zones.keys)) }
+
+    var rienReconnu: Bool { self == .zones([]) }
+
+    func etat(de genre: GenreLecture) -> EtatDeZone? {
+        guard case .zones(let retrouvees) = self, !retrouvees.isEmpty else { return nil }
+        return retrouvees.contains(genre) ? .retrouvee : .pasAEcran
+    }
+}

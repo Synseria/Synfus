@@ -19,3 +19,19 @@ struct EtatsFenetreTests {
         #expect(etats == [EtatFenetre(texte: L("diagnostic.etat.positionAttendue"), ecart: false)])
     }
 }
+
+@Suite("Résultat de « Détecter »")
+struct IssueDetectionTests {
+    @Test("Chaque zone dit si elle est retrouvée ou pas à l'écran ; rien reconnu ou un échec : le bloc le dit")
+    func parZone() {
+        let issue = IssueDetection.zones([.position, .tchat])
+        #expect(issue.etat(de: .position) == .retrouvee)
+        #expect(issue.etat(de: .combat) == .pasAEcran)
+        #expect(!issue.rienReconnu)
+
+        #expect(IssueDetection.zones([]).rienReconnu)
+        #expect(IssueDetection.zones([]).etat(de: .position) == nil)
+        #expect(IssueDetection.echec("hors capture").etat(de: .position) == nil)
+        #expect(!IssueDetection.echec("hors capture").rienReconnu)
+    }
+}
