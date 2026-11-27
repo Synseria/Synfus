@@ -92,12 +92,7 @@ private struct AvanceDeGeneral: View {
             }
             .padding(.leading, Jetons.espace1)
             if deplie {
-                Bloc(L("reglages.donneesDuJeu")) {
-                    SourceCarte()
-                    SourceQuetes()
-                    SourceClasses()
-                    SourceIndices()
-                }
+                Bloc { LigneDonneesDuJeu() }
                 Text(L("reglages.diagnostic")).font(Jetons.typoTitreCarte.font)
                     .padding(.leading, Jetons.espace1)
                 BlocsDiagnostic()

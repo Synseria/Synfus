@@ -5,6 +5,7 @@ import SynseriaDesign
 /// leur carte du jeu.
 struct BlocZaaps: View {
     @ObservedObject private var prefs = Preferences.shared
+    @ObservedObject private var carte = CarteStore.shared
     @State private var filtre = ""
     @State private var vue: Vue = .tous
 
@@ -31,6 +32,9 @@ struct BlocZaaps: View {
                 AjoutZaap()
             }
             .rangee()
+            if carte.etat == .indisponible {
+                EtatDeBloc(texte: L("zaap.maj.echec"), geste: L("commun.reessayer")) { carte.reessayer() }
+            }
             if affiches.isEmpty {
                 EtatDeBloc.aucun(L("zaap.aucun"), recherche: filtre)
             }

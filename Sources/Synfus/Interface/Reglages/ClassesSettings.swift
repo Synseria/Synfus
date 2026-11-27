@@ -9,6 +9,11 @@ struct BlocsClasses: View {
 
     var body: some View {
         Bloc(paresseux: true) {
+            if icons.echec != nil, !icons.chargement {
+                Ligne(titre: L("zaap.maj.echec")) {
+                    Button(L("commun.reessayer")) { Task { try? await icons.mettreAJour() } }
+                }
+            }
             ForEach(icons.catalogue.breeds) { breed in
                 classRow(breed)
             }

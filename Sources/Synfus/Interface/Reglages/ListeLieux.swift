@@ -32,6 +32,9 @@ struct BlocLieux: View {
                 .accessibilityAddTraits(marquesSeulement ? .isSelected : [])
             }
             .rangee()
+            if carte.etat == .indisponible {
+                EtatDeBloc(texte: L("zaap.maj.echec"), geste: L("commun.reessayer")) { carte.reessayer() }
+            }
             if lieux.isEmpty {
                 EtatDeBloc.aucun(L("lieux.aucun"), recherche: filtre)
             }
