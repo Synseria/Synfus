@@ -94,3 +94,24 @@ struct BossTests {
         #expect(FicheCombat(FicheCombat.MonstreAPI(id: nil, name: nil, grades: [])) == nil)
     }
 }
+
+@MainActor
+struct MenuBossTests {
+    @Test("La visée se coupe dans le menu du titre, pour le Comte seulement ; c'est le réglage de En jeu")
+    func viseeDansLeMenu() throws {
+        let prefs = Preferences.shared
+        let (visee, choisi) = (prefs.harebourgVisee, prefs.bossChoisi)
+        defer { (prefs.harebourgVisee, prefs.bossChoisi) = (visee, choisi) }
+
+        prefs.bossChoisi = .special(.harebourg)
+        prefs.harebourgVisee = true
+        let item = try #require(BossVue.menu().items.first { $0.title == L("boss.visee") })
+        #expect(item.state == .on)
+        _ = item.target?.perform(item.action, with: item)
+        #expect(!prefs.harebourgVisee)
+        #expect(BossVue.menu().items.first { $0.title == L("boss.visee") }?.state == .off)
+
+        prefs.bossChoisi = .special(.kimbo)
+        #expect(!BossVue.menu().items.contains { $0.title == L("boss.visee") })
+    }
+}

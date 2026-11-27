@@ -290,8 +290,8 @@ final class Preferences: ObservableObject {
     /// pointeur devient le pivot de la visée. Sans défaut.
     @Published var marquerLanceurHotKey: HotKey? { didSet { save() } }
 
-    /// Le calque de visée contre le Comte Harebourg (`ViseePanel`). Éteint par défaut.
-    @Published var harebourgVisee: Bool = false { didSet { save() } }
+    /// Le calque de visée contre le Comte Harebourg (`ViseePanel`). Allumé par défaut (génération 12).
+    @Published var harebourgVisee: Bool = true { didSet { save() } }
 
     /// Le boss que montre le panneau d'aide.
     @Published var bossChoisi: CibleBoss = .special(.harebourg) { didSet { save() } }
@@ -408,7 +408,7 @@ final class Preferences: ObservableObject {
     /// reprise correspondante dans `adoptDefaults` — chaque fois que les défauts
     /// changent, sans quoi les installations existantes resteraient sur les
     /// anciens à jamais.
-    static let defaultsVersion = 11
+    static let defaultsVersion = 12
 
     /// Les défauts de la génération 1, ceux qu'une installation existante peut
     /// encore porter sans que l'utilisateur les ait choisis. Seules ces
@@ -498,6 +498,8 @@ final class Preferences: ObservableObject {
             if !lirePosition { lirePosition = true }
             if !lireCombat { lireCombat = true }
         }
+        // La visée du Comte, éteinte par défaut jusqu'à la génération 11 : à l'ancien défaut, elle s'allume.
+        if from < 12, !harebourgVisee { harebourgVisee = true }
         return true
     }
 
