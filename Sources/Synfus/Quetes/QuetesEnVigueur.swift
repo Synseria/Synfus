@@ -6,8 +6,7 @@ struct QuetesEnVigueur: Sendable {
     let quetes: Quetes
     let langue: Langue
     private let parId: [Int: Quete]
-    /// Triées une fois pour les onglets des réglages : par niveau, par nom.
-    let quetesTriees: [Quete]
+    /// Triés une fois pour la liste des réglages : par nom.
     let pnjsTries: [PNJ]
     /// Le panneau redemande sa fiche à chaque rendu ; la faire résout tous
     /// les renvois et cherche les suivantes parmi toutes les quêtes.
@@ -17,9 +16,6 @@ struct QuetesEnVigueur: Sendable {
         self.quetes = quetes
         self.langue = langue
         parId = Dictionary(quetes.quetes.map { ($0.id, $0) }, uniquingKeysWith: { premiere, _ in premiere })
-        quetesTriees = quetes.quetes.sorted {
-            ($0.niveau, Lieu.traduit($0.noms, langue) ?? "") < ($1.niveau, Lieu.traduit($1.noms, langue) ?? "")
-        }
         pnjsTries = quetes.pnjs.sorted {
             (Lieu.traduit($0.noms, langue) ?? "").localizedStandardCompare(Lieu.traduit($1.noms, langue) ?? "")
                 == .orderedAscending

@@ -24,7 +24,7 @@ struct BlocZaaps: View {
         let langue = L10n.courante.langue
         let connus = prefs.zaapsConnus
         let affiches = montres(connus, langue)
-        Bloc(L("reglages.zaaps"), aide: L("zaap.liste.aide"), paresseux: true) {
+        Bloc(paresseux: true) {
             HStack(spacing: Jetons.espace2) {
                 ChampFiltre(invite: L("palette.reglages.filtrer"), texte: $filtre)
                 SegmenteTexte(titre: L("palette.reglages.vue"), options: Vue.allCases.map { ($0, $0.libelle) }, selection: $vue)
@@ -37,10 +37,6 @@ struct BlocZaaps: View {
             ForEach(affiches, id: \.cle) { zaap in
                 LigneZaap(zaap: zaap, langue: langue)
             }
-        } entete: {
-            Text(L("zaaps.compte", nombre: prefs.zaapsActifs.count, prefs.zaapsActifs.count, connus.count))
-                .font(Jetons.typoMeta.font)
-                .foregroundStyle(Color.jeton(\.encre2))
         }
     }
 

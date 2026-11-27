@@ -20,7 +20,6 @@ final class QuetesStore: ObservableObject {
 
     private init() {}
 
-    var quetesTriees: [Quete] { enVigueur?.quetesTriees ?? [] }
     var pnjsTries: [PNJ] { enVigueur?.pnjsTries ?? [] }
 
     func fiche(_ id: Int) -> FicheQuete? {
