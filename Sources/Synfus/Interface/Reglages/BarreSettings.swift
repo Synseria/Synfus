@@ -17,6 +17,7 @@ struct BarreSettings: View {
 
     private var affichage: some View {
         Bloc {
+            if prefs.showPreviewOnHover { LigneAutorisationSiManquante() }
             LigneInterrupteur(titre: L("general.barre.afficher"), isOn: Binding(
                 get: { prefs.barVisible },
                 set: { prefs.barVisible = $0; FloatingBarController.shared.apply() }

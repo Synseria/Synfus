@@ -197,6 +197,16 @@ struct LigneAutorisation: View {
     }
 }
 
+/// La même ligne, à la grille des réglages, seulement tant que l'enregistrement de l'écran manque : en
+/// tête d'une section qui en dépend. Général ▸ Autorisations reste l'endroit complet.
+struct LigneAutorisationSiManquante: View {
+    @ObservedObject private var previews = WindowPreviewService.shared
+
+    var body: some View {
+        if !previews.authorized { LigneAutorisation().rangee() }
+    }
+}
+
 /// Une lecture qui ne rend rien : ce qu'en dit la recherche de sa zone
 /// (`ZonesRetrouvees`) — en cours, introuvable avec « Réessayer » —, sinon
 /// `rienLu` (rien si `nil`). Le même texte et le même geste dans chaque panneau.

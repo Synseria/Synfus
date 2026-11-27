@@ -32,10 +32,7 @@ struct EnJeuSettings: View {
     @ViewBuilder
     private var lectureEtTrajets: some View {
         Bloc(L("reglages.lecture")) {
-            if !previews.authorized {
-                PermissionRow(name: L("autorisation.lecture"), granted: false,
-                              help: L("general.enregistrementEcran.aide")) { previews.requestAuthorization() }
-            }
+            LigneAutorisationSiManquante()
             ForEach([GenreLecture.position, .combat]) { genre in
                 if let chemin = genre.activation {
                     LigneInterrupteur(titre: genre.libelle, aide: genre == .position ? L("diagnostic.lecture.aide") : nil,
@@ -51,12 +48,10 @@ struct EnJeuSettings: View {
             if prefs.lirePosition {
                 LigneInterrupteur(titre: L("zaap.auto"), aide: L("zaap.auto.aide"), isOn: $prefs.zaapAuto)
             } else {
-                // La réécriture a besoin de la position : l'état se dit dans sa ligne, avec le geste qui le lève.
+                // La réécriture a besoin de la position : l'état se dit dans sa ligne, avec le geste qui le lève
+                // (l'autorisation manquante se redemande en tête du bloc Lecture).
                 Ligne(titre: L("zaap.auto"), etat: L("zaap.sansPosition"), aide: L("zaap.auto.aide")) {
-                    Button(previews.authorized ? L("zaap.lirePosition") : L("autorisation.lectureEcran")) {
-                        prefs.lirePosition = true
-                        if !previews.authorized { previews.requestAuthorization() }
-                    }
+                    Button(L("zaap.lirePosition")) { activation(\.lirePosition).wrappedValue = true }
                 }
             }
         }
@@ -67,6 +62,7 @@ struct EnJeuSettings: View {
     @ViewBuilder
     private var surLeJeu: some View {
         Bloc(L("reglages.aidesDeCombat")) {
+            LigneAutorisationSiManquante()
             LigneInterrupteur(titre: L("boss.visee"), aide: L("boss.visee.aide"), isOn: $prefs.harebourgVisee)
             LigneInterrupteur(titre: L("lecture.aideHuppermage"), aide: L("lecture.aideHuppermage.aide"),
                               isOn: $prefs.aideHuppermage)
@@ -88,6 +84,7 @@ struct EnJeuSettings: View {
     @ViewBuilder
     private var avance: some View {
         Bloc(L("lecture.zones"), aide: L("lecture.zones.aide")) {
+            LigneAutorisationSiManquante()
             if let resultat {
                 Text(resultat).foregroundStyle(Color.jeton(\.encre2)).rangee()
             }
