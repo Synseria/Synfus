@@ -8,44 +8,42 @@ struct SuiviPivotTests {
     @Test("Deux relevés de suite sur la même case : elle devient le pivot")
     func confirmation() {
         var suivi = SuiviPivot()
-        #expect(suivi.lu(contour: Case(3, 4), sortPrepare: false, pivot: nil) == .rien)
-        #expect(suivi.lu(contour: Case(3, 4), sortPrepare: false, pivot: nil) == .marquer(Case(3, 4)))
+        #expect(suivi.lu(contour: Case(3, 4), pivot: nil) == nil)
+        #expect(suivi.lu(contour: Case(3, 4), pivot: nil) == Case(3, 4))
+        // Déjà le pivot : rien à refaire.
+        #expect(suivi.lu(contour: Case(3, 4), pivot: Case(3, 4)) == nil)
     }
 
-    @Test("Le perso bouge : l'ancien pivot s'oublie au premier relevé ailleurs, le nouveau se confirme au second")
+    @Test("Le perso bouge : le pivot reste jusqu'à ce que la nouvelle case se confirme")
     func deplacement() {
         var suivi = SuiviPivot()
-        #expect(suivi.lu(contour: Case(3, 4), sortPrepare: false, pivot: Case(3, 4)) == .rien)
-        #expect(suivi.lu(contour: Case(5, 4), sortPrepare: false, pivot: Case(3, 4)) == .oublier)
-        #expect(suivi.lu(contour: Case(5, 4), sortPrepare: false, pivot: nil) == .marquer(Case(5, 4)))
+        #expect(suivi.lu(contour: Case(3, 4), pivot: Case(3, 4)) == nil)
+        #expect(suivi.lu(contour: Case(5, 4), pivot: Case(3, 4)) == nil)
+        #expect(suivi.lu(contour: Case(5, 4), pivot: Case(3, 4)) == Case(5, 4))
     }
 
-    @Test("En marche, le contour disparaît : rien ne change")
+    @Test("Un liseré vu une seule fois ailleurs ne déplace pas le pivot")
+    func lectureIsolee() {
+        var suivi = SuiviPivot()
+        #expect(suivi.lu(contour: Case(3, 4), pivot: Case(3, 4)) == nil)
+        #expect(suivi.lu(contour: Case(8, 1), pivot: Case(3, 4)) == nil)
+        #expect(suivi.lu(contour: Case(3, 4), pivot: Case(3, 4)) == nil)
+        #expect(suivi.lu(contour: Case(9, 2), pivot: Case(3, 4)) == nil)
+    }
+
+    @Test("En marche, le contour disparaît : rien ne change, et la confirmation reprend après")
     func enMarche() {
         var suivi = SuiviPivot()
-        #expect(suivi.lu(contour: nil, sortPrepare: false, pivot: Case(3, 4)) == .rien)
-        #expect(suivi.lu(contour: nil, sortPrepare: false, pivot: nil) == .rien)
+        #expect(suivi.lu(contour: Case(5, 4), pivot: Case(3, 4)) == nil)
+        #expect(suivi.lu(contour: nil, pivot: Case(3, 4)) == nil)
+        #expect(suivi.lu(contour: Case(5, 4), pivot: Case(3, 4)) == Case(5, 4))
     }
 
-    @Test("Sort préparé juste après l'arrivée : la dernière case vue devient le pivot")
-    func sortApresArrivee() {
-        var suivi = SuiviPivot()
-        #expect(suivi.lu(contour: Case(5, 4), sortPrepare: false, pivot: Case(3, 4)) == .oublier)
-        #expect(suivi.lu(contour: nil, sortPrepare: true, pivot: nil) == .marquer(Case(5, 4)))
-        #expect(suivi.lu(contour: nil, sortPrepare: true, pivot: Case(5, 4)) == .rien)
-    }
-
-    @Test("Sort préparé sans case vue : rien à reprendre")
-    func sortSansCaseVue() {
-        var suivi = SuiviPivot()
-        #expect(suivi.lu(contour: Case(1, 1), sortPrepare: true, pivot: nil) == .rien)
-    }
-
-    @Test("Oubli : une autre grille repart de zéro")
+    @Test("Oubli : une autre grille, un autre tour repart de zéro")
     func oubli() {
         var suivi = SuiviPivot()
-        _ = suivi.lu(contour: Case(3, 4), sortPrepare: false, pivot: nil)
+        _ = suivi.lu(contour: Case(3, 4), pivot: nil)
         suivi.oublier()
-        #expect(suivi.lu(contour: Case(3, 4), sortPrepare: false, pivot: nil) == .rien)
+        #expect(suivi.lu(contour: Case(3, 4), pivot: nil) == nil)
     }
 }

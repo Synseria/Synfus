@@ -6,9 +6,10 @@ import Testing
 struct PlateauCombatTests {
     /// Un plateau synthétique : cases beiges en damier de deux tons, joints
     /// sombres d'un pixel, la case `active` cernée d'un liseré blanc, la case
-    /// `visee` rouge à liseré blanc.
+    /// `visee` rouge à liseré blanc, la case `cible` (visée par un sort à cible
+    /// unique) cernée comme l'active.
     static func plateau(largeur: Int = 900, hauteur: Int = 560, a: Double, centre: CGPoint,
-                        active: (Int, Int)? = nil, visee: (Int, Int)? = nil) -> ImageRVB {
+                        active: (Int, Int)? = nil, visee: (Int, Int)? = nil, cible: (Int, Int)? = nil) -> ImageRVB {
         var pixels = [UInt8](repeating: 0, count: largeur * hauteur * 4)
         for py in 0..<hauteur {
             for px in 0..<largeur {
@@ -21,6 +22,7 @@ struct PlateauCombatTests {
                 if bord > 0.47 { c = (150, 120, 90) }
                 if let visee, (cx, cy) == visee { c = bord > 0.42 ? (250, 250, 250) : (200, 40, 50) }
                 if let active, (cx, cy) == active, bord > 0.40, bord <= 0.47 { c = (252, 252, 250) }
+                if let cible, (cx, cy) == cible, bord > 0.40, bord <= 0.47 { c = (252, 252, 250) }
                 let i = (py * largeur + px) * 4
                 pixels[i] = c.0; pixels[i + 1] = c.1; pixels[i + 2] = c.2; pixels[i + 3] = 255
             }
@@ -54,6 +56,31 @@ struct PlateauCombatTests {
         let attendu = GrilleIso.projeter(2, -1, a: 32, centre: centre)
         #expect(hypot(p.x - attendu.x, p.y - attendu.y) < 4)
         #expect(PlateauCombat.caseActive(Self.plateau(a: 32, centre: centre, visee: (-3, 1)), grille: g) == nil)
+    }
+
+    @Test("La case visée d'un sort, cernée comme le perso : écartée quand le pointeur est passé dessus")
+    func caseSousLePointeur() throws {
+        let centre = CGPoint(x: 431.3, y: 257.8)
+        let image = Self.plateau(a: 32, centre: centre, active: (2, -1), cible: (-3, 1))
+        let g = try #require(PlateauCombat.grille(image))
+        // Sans le pointeur, deux liserés aussi nets : rien de sûr.
+        #expect(PlateauCombat.caseActive(image, grille: g) == nil)
+        // Le pointeur sur la case visée : le perso.
+        let surCible = GrilleIso.projeter(-3, 1, a: 32, centre: centre)
+        let position = try #require(PlateauCombat.caseActive(image, grille: g, pointeur: [surCible]))
+        let p = GrilleIso.projeter(position.x, position.y, a: CGFloat(g.a), centre: g.centre)
+        let attendu = GrilleIso.projeter(2, -1, a: 32, centre: centre)
+        #expect(hypot(p.x - attendu.x, p.y - attendu.y) < 4)
+    }
+
+    @Test("Le trajet du pointeur couvre les cases entre ses positions")
+    func trajet() {
+        let g = PlateauCombat.Grille(a: 32, centre: CGPoint(x: 400, y: 300))
+        let depart = GrilleIso.projeter(0, 0, a: 32, centre: g.centre), arrivee = GrilleIso.projeter(3, 0, a: 32, centre: g.centre)
+        let cases = PlateauCombat.casesSousLeTrajet([depart, arrivee], grille: g)
+        #expect([0, 1, 2, 3].allSatisfy { cases.contains(GrilleIso.Case($0, 0)) })
+        #expect(PlateauCombat.casesSousLeTrajet([depart], grille: g) == [GrilleIso.Case(0, 0)])
+        #expect(PlateauCombat.casesSousLeTrajet([], grille: g).isEmpty)
     }
 
     @Test("Sans damier, pas de grille")
