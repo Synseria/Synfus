@@ -53,6 +53,11 @@ enum DofusDB {
         api.appending(path: "img/items/\(icone).png")
     }
 
+    /// L'icône d'une caractéristique (« tx_vitality »), servie par le site et non l'API.
+    static func iconeCaracteristique(_ asset: String) -> URL {
+        URL(string: "https://dofusdb.fr/icons/characteristics")!.appending(path: "\(asset).png")
+    }
+
     /// Jamais téléchargée (`nil`), ou trop vieille.
     static func perimee(depuis date: Date?, maintenant: Date) -> Bool {
         guard let date else { return true }

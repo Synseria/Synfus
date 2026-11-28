@@ -135,29 +135,37 @@ struct ForgemagieTests {
 
     // MARK: - Objet
 
-    @Test("Poids, poids max et plafond over + exo")
+    @Test("Poids, poids max ; plafonds de la ligne et de l'objet")
     func objet() throws {
         let objet = ObjetFM(lignes: [
             .init(effet: 125, valeur: 224, max: 250),
-            .init(effet: 118, valeur: 150, max: 60),
+            .init(effet: 118, valeur: 90, max: 60),
         ])
-        #expect(abs(objet.poids(catalogue) - (224 * 0.2 + 150)) < 0.01)
+        #expect(abs(objet.poids(catalogue) - (224 * 0.2 + 90)) < 0.01)
         #expect(abs(objet.poidsMax(catalogue) - (250 * 0.2 + 60)) < 0.01)
-        // Force à 150 pour un max de 60 : 90 d'over ; une Ra Fo passerait à 100 ≤ 101.
+        // Force à 90 pour un max de 60 : la ligne s'arrête à 101 ; une Ra Fo passerait à 100.
         #expect(!objet.depasseraitPlafond(try rune(118, .ra), catalogue))
-        let plein = ObjetFM(lignes: [.init(effet: 118, valeur: 155, max: 60)])
+        let plein = ObjetFM(lignes: [.init(effet: 118, valeur: 95, max: 60)])
         #expect(plein.depasseraitPlafond(try rune(118, .ra), catalogue))
-        // Une exo PA pèse 100 : une seconde la dépasserait.
+        #expect(!plein.depasseraitPlafond(try rune(118, .simple), catalogue))
+        // Une exo PA pèse 100 : une seconde passerait la ligne (1 PA au plus).
         #expect(!ObjetFM(lignes: []).depasseraitPlafond(try rune(111, .simple), catalogue))
         #expect(ObjetFM(lignes: [.init(effet: 111, valeur: 1, max: nil, exo: true)])
             .depasseraitPlafond(try rune(111, .simple), catalogue))
+        // Plafond de l'objet : l'exo PA (100) laisse 1 de poids d'over, une Force au-delà de son max.
+        let exoPA = ObjetFM(lignes: [.init(effet: 111, valeur: 1, max: nil, exo: true), .init(effet: 118, valeur: 60, max: 60)])
+        #expect(!exoPA.depasseraitPlafond(try rune(118, .simple), catalogue))
+        let exoPAOver = ObjetFM(lignes: [.init(effet: 111, valeur: 1, max: nil, exo: true), .init(effet: 118, valeur: 61, max: 60)])
+        #expect(exoPAOver.depasseraitPlafond(try rune(118, .simple), catalogue))
         // La dernière rune légale passe, au poids flottant près : 505 Vitalité, 1010 Initiative.
         let vi = try rune(125, .simple)
-        #expect(!ObjetFM(lignes: [.init(effet: 125, valeur: 750, max: 250)]).depasseraitPlafond(vi, catalogue))
-        #expect(ObjetFM(lignes: [.init(effet: 125, valeur: 755, max: 250)]).depasseraitPlafond(vi, catalogue))
+        #expect(!ObjetFM(lignes: [.init(effet: 125, valeur: 500, max: 250)]).depasseraitPlafond(vi, catalogue))
+        #expect(ObjetFM(lignes: [.init(effet: 125, valeur: 505, max: 250)]).depasseraitPlafond(vi, catalogue))
         let ini = try rune(174, .simple)
         #expect(!ObjetFM(lignes: [.init(effet: 174, valeur: 1000, max: nil, exo: true)]).depasseraitPlafond(ini, catalogue))
         #expect(ObjetFM(lignes: [.init(effet: 174, valeur: 1010, max: nil, exo: true)]).depasseraitPlafond(ini, catalogue))
+        // Une ligne au-delà de son plafond (jet naturel au-dessus) ne l'aggrave pas en malus.
+        #expect(!ObjetFM(lignes: [.init(effet: 125, valeur: -10, max: 600)]).depasseraitPlafond(vi, catalogue))
     }
 
     // MARK: - Issue d'une fusion

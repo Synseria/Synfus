@@ -2,7 +2,9 @@ import Foundation
 
 /// Les runes de forgemagie et le poids de leurs effets, depuis DofusDB : les
 /// runes (`items`, type 78), puis leurs effets (`effects`) par lots
-/// d'identifiants. Gardés sur le disque, retéléchargés tous les 30 jours.
+/// d'identifiants, et les icônes des caractéristiques. Gardés sur le disque,
+/// retéléchargés tous les 30 jours, ou plus tôt s'il leur manque ce qui
+/// reconnaît un objet (`aCompleter`).
 enum CatalogueFMDofusDB {
     struct Gardees: Codable {
         static let formatActuel = 2
@@ -10,6 +12,13 @@ enum CatalogueFMDofusDB {
         let date: Date
         let effets: [CatalogueFM.EffetDofusDB]
         let runes: [CatalogueFM.ObjetDofusDB]
+        var caracteristiques: [CatalogueFM.CaracteristiqueDofusDB]? = nil
+
+        /** Gardé avant la reconnaissance des objets : caractéristiques et effets opposés manquent **/
+        var aCompleter: Bool { caracteristiques == nil || effets.allSatisfy { $0.characteristic == nil } }
+
+        /** Catalogue tiré de ce qui est gardé **/
+        var catalogue: CatalogueFM { CatalogueFM(effets: effets, runes: runes, caracteristiques: caracteristiques ?? []) }
     }
 
     /// Le type d'objet « rune de forgemagie ».
@@ -46,6 +55,9 @@ enum CatalogueFMDofusDB {
         let effets: [CatalogueFM.EffetDofusDB] = try await DofusDB.parIdentifiants(
             "effects", ids, DofusDB.selection(CatalogueFM.EffetDofusDB.champs))
         guard effets.count >= effetsPlausibles else { throw Echec.listeSuspecte(effets.count) }
-        return Gardees(format: Gardees.formatActuel, date: maintenant, effets: effets, runes: runes)
+        let caracteristiques: [CatalogueFM.CaracteristiqueDofusDB] = try await DofusDB.toutes(
+            "characteristics", DofusDB.selection(CatalogueFM.CaracteristiqueDofusDB.champs))
+        return Gardees(format: Gardees.formatActuel, date: maintenant, effets: effets, runes: runes,
+                       caracteristiques: caracteristiques)
     }
 }

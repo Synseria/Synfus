@@ -2,43 +2,63 @@ import Foundation
 
 /// Une séance à l'atelier, pour un perso : la dernière lecture sûre, l'issue
 /// de chaque fusion vue et leur compte. Une lecture n'est sûre que confirmée
-/// par la suivante, identique : une lecture prise pendant l'animation du jeu,
-/// ou un chiffre mal lu, n'invente pas de fusion. Les jets max lus restent
-/// connus pour la séance : une case min/max mal lue n'en fait pas une exo.
-/// Un autre objet — aucune ligne commune, ou un jet max qui change — repart
-/// de zéro. Pur.
+/// par la suivante, identique — ou d'emblée (`sure`) quand elle est l'issue
+/// plausible du clic du joueur, ou lue sur une image restée identique : une
+/// lecture prise pendant l'animation du jeu, ou un chiffre mal lu, n'invente
+/// pas de fusion. Les jets max lus restent connus pour la séance : une case
+/// min/max mal lue n'en fait pas une exo. L'objet reconnu (`ObjetConnu`)
+/// donne les bornes exactes de chaque ligne, et les lignes sorties de la vue
+/// (la table défile) gardent leur dernière valeur vue. Un autre objet — aucune
+/// ligne commune, un jet max qui change, ou une lecture qui contredit l'objet
+/// reconnu — repart de zéro. Pur.
 struct SuiviFM: Equatable, Sendable {
     private(set) var atelier: AtelierFM?
     private(set) var derniere: FusionFM?
     private(set) var comptes: [FusionFM.Issue: Int] = [:]
     /// Change à chaque nouvel objet posé sur l'atelier.
     private(set) var objet = 0
+    /** Objet reconnu sur l'atelier ; `nil` tant que DofusDB ne l'a pas désigné **/
+    private(set) var objetConnu: ObjetConnu?
     /// La lecture vue une fois, en attente de confirmation.
     private var brouillon: AtelierFM?
     /// Les jets max de l'objet, par effet, lus pendant la séance.
     private var maxConnus: [Int: Int] = [:]
+    /** Dernière valeur lue de chaque ligne de l'objet : hors de la vue, elle reste **/
+    private var lignesVues: [Int: ObjetFM.Ligne] = [:]
 
     /// Une lecture de l'atelier ; rend l'issue d'une fusion si elle en montre une.
+    /// `sure` : elle n'attend pas la confirmation d'une seconde lecture.
     @discardableResult
-    mutating func lu(_ lecture: AtelierFM, catalogue: CatalogueFM) -> FusionFM? {
-        let complete = completer(lecture)
-        guard let brouillon, Self.memesValeurs(brouillon, complete) else {
-            self.brouillon = complete
+    mutating func lu(_ lecture: AtelierFM, catalogue: CatalogueFM, sure: Bool = false) -> FusionFM? {
+        //Confirmation : sûre d'emblée, ou la même qu'à la lecture d'avant
+        let provisoire = completer(lecture)
+        guard sure || brouillon.map({ Self.memesValeurs($0, provisoire) }) == true else {
+            self.brouillon = provisoire
             return nil
         }
+
+        //Autre objet que celui reconnu : la séance repart de zéro
+        if let connu = objetConnu, connu.contreditPar(lecture.lignesLues) { nouvelObjet() }
+
+        //Lecture retenue, complétée par l'objet et les lignes vues avant
+        let complete = completer(lecture)
         self.brouillon = complete
         defer {
             atelier = complete
             for ligne in complete.objet.lignes { if let max = ligne.max { maxConnus[ligne.effet] = max } }
+            for ligne in lecture.objet.lignes { lignesVues[ligne.effet] = complete.objet.ligne(ligne.effet) }
         }
+
+        //Rien de changé
         guard let avant = atelier, !Self.memesValeurs(avant, complete) else { return nil }
+
+        //Un autre objet, sans ligne commune ou d'autres jets max
         guard Self.memeObjet(avant.objet, complete.objet) else {
-            derniere = nil
-            comptes = [:]
-            maxConnus = [:]
-            objet += 1
+            nouvelObjet()
             return nil
         }
+
+        //Fusion constatée et comptée
         guard let fusion = FusionFM.constater(avant: avant.objet, apres: complete.objet, catalogue: catalogue,
                                               reliquatAvant: avant.reliquat, reliquatApres: complete.reliquat)
         else { return nil }
@@ -47,14 +67,61 @@ struct SuiviFM: Equatable, Sendable {
         return fusion
     }
 
-    /// Les jets max manquants repris de ceux déjà lus.
+    /**
+     * Objet reconnu par DofusDB - Ses bornes remplacent celles lues
+     */
+    mutating func reconnu(_ objetConnu: ObjetConnu) {
+        //Objet retenu, lecture en place complétée par lui
+        self.objetConnu = objetConnu
+        if let atelier { self.atelier = completer(atelier) }
+    }
+
+    /**
+     * Nouvel objet sur l'atelier - Comptes, bornes et lignes vues oubliés
+     */
+    mutating func nouvelObjet() {
+        //Séance remise à zéro, numéro d'objet suivant
+        atelier = nil
+        brouillon = nil
+        derniere = nil
+        comptes = [:]
+        maxConnus = [:]
+        lignesVues = [:]
+        objetConnu = nil
+        objet += 1
+    }
+
+    /**
+     * Jets de l'objet reconnu jamais lus - La table ne les a pas encore montrés
+     */
+    var jetsJamaisVus: [ObjetConnu.Jet] {
+        //Jets sans ligne vue
+        objetConnu?.jets.filter { lignesVues[$0.effet] == nil && atelier?.objet.ligne($0.effet) == nil } ?? []
+    }
+
+    /**
+     * Lecture complétée - Bornes de l'objet reconnu (ou jets max déjà lus) et lignes hors de la vue
+     */
     private func completer(_ lecture: AtelierFM) -> AtelierFM {
-        let lignes = lecture.objet.lignes.map { ligne -> ObjetFM.Ligne in
+        //Bornes de chaque ligne lue : l'objet reconnu, sinon le max déjà lu
+        var lignes = lecture.objet.lignes.map { ligne -> ObjetFM.Ligne in
+            if let jet = objetConnu?.jet(ligne.effet) { return ObjetFM.Ligne(effet: ligne.effet, valeur: ligne.valeur, max: jet.max) }
             guard ligne.max == nil, let max = maxConnus[ligne.effet] else { return ligne }
             return ObjetFM.Ligne(effet: ligne.effet, valeur: ligne.valeur, max: max)
         }
-        return AtelierFM(objet: ObjetFM(lignes: lignes), inconnues: lecture.inconnues, reliquat: lecture.reliquat,
-                         historique: lecture.historique, cadre: lecture.cadre, runes: lecture.runes)
+
+        //Lignes de l'objet hors de la vue, à leur dernière valeur lue
+        for jet in objetConnu?.jets ?? [] where lecture.objet.ligne(jet.effet) == nil {
+            if let vue = lignesVues[jet.effet] { lignes.append(vue) }
+        }
+
+        //Bornes min de l'objet reconnu, sinon celles lues
+        let mins = objetConnu.map { Dictionary($0.jets.map { ($0.effet, $0.min) }, uniquingKeysWith: { premier, _ in premier }) } ?? lecture.mins
+
+        //Retour de l'atelier complété
+        return AtelierFM(objet: ObjetFM(lignes: lignes.sorted { $0.effet < $1.effet }), inconnues: lecture.inconnues, mins: mins,
+                         reliquat: lecture.reliquat, historique: lecture.historique, cadre: lecture.cadre,
+                         cadreTable: lecture.cadreTable, runes: lecture.runes)
     }
 
     /// Deux lectures qui disent la même chose de l'objet.
@@ -70,37 +137,76 @@ struct SuiviFM: Equatable, Sendable {
 }
 
 extension SuiviFM {
-    /// Après un clic du joueur dans l'atelier, quand la lecture redevient sûre :
-    /// deux lectures de suite qui disent la même chose, autre chose qu'avant le
-    /// clic, ou la même chose depuis `stable` (le clic n'a rien fusionné) ; au
-    /// plus `maximum` après le clic. Pur.
+    /**
+     * Attente après un clic du joueur dans l'atelier - Le conseil d'avant ne vaut plus
+     *
+     * Finie à la première lecture sûre qui dit autre chose qu'avant le clic, ou
+     * qui dit la même chose `stable` secondes après lui (le clic n'a rien
+     * fusionné) ; au plus `maximum` après le clic. La rune cliquée, quand le
+     * clic est tombé sur sa case, borne ce qu'une lecture peut montrer. Pur.
+     */
     struct AttenteClic: Equatable, Sendable {
-        static let stable: TimeInterval = 1.2
-        static let maximum: TimeInterval = 4
+        static let stable: TimeInterval = 0.6
+        static let maximum: TimeInterval = 2
 
-        let le: Date
-        /// L'atelier sûr au moment du clic.
-        let avant: AtelierFM?
-        private var vue: AtelierFM?
-        private var depuis: Date
-
-        init(le: Date, avant: AtelierFM?) {
-            self.le = le
-            self.avant = avant
-            depuis = le
+        /** Rune sous le clic : son effet et sa puissance **/
+        struct Rune: Equatable, Sendable {
+            let effet: Int
+            let puissance: Int
         }
 
-        /// Une lecture (`nil` : pas d'atelier lu) ; vrai quand l'attente est finie.
-        mutating func lu(_ atelier: AtelierFM?, a maintenant: Date) -> Bool {
-            if maintenant.timeIntervalSince(le) > Self.maximum { return true }
-            guard let atelier else { return false }
-            guard let vue, SuiviFM.memesValeurs(vue, atelier) else {
-                self.vue = atelier
-                depuis = maintenant
-                return false
-            }
-            let change = avant.map { !SuiviFM.memesValeurs($0, atelier) } ?? true
-            return change || maintenant.timeIntervalSince(depuis) >= Self.stable
+        let le: Date
+        /** Atelier sûr au moment du clic **/
+        let avant: AtelierFM?
+        /** Rune cliquée, `nil` hors d'une case de rune (bouton « Fusionner ») **/
+        let rune: Rune?
+
+        init(le: Date, avant: AtelierFM?, rune: Rune? = nil) {
+            self.le = le
+            self.avant = avant
+            self.rune = rune
+        }
+
+        /**
+         * Lecture vue depuis le clic - Vrai quand l'attente est finie
+         *
+         * `nil` : pas d'atelier lu ; `sure` : la lecture a été retenue.
+         */
+        func lu(_ atelier: AtelierFM?, sure: Bool, a maintenant: Date) -> Bool {
+            //Fin au bout du délai, quoi qu'on ait lu
+            let ecoule = maintenant.timeIntervalSince(le)
+            if ecoule > Self.maximum { return true }
+
+            //Attente d'une lecture retenue
+            guard let atelier, sure else { return false }
+
+            //Fin si la lecture change, ou si rien n'a bougé assez longtemps
+            return (avant.map { !SuiviFM.memesValeurs($0, atelier) } ?? true) || ecoule >= Self.stable
+        }
+
+        /**
+         * Lecture plausible après ce clic - Retenue sans attendre une seconde lecture
+         *
+         * La même que celle d'avant le clic, ou une fusion qu'on sait lire sur le
+         * même objet : une ligne montée de la puissance d'une rune (celle
+         * cliquée, si on la connaît), les autres au plus à leur valeur d'avant.
+         */
+        func plausible(_ lecture: AtelierFM, catalogue: CatalogueFM) -> Bool {
+            //Rien de sûr sans l'atelier d'avant le clic
+            guard let avant else { return false }
+
+            //Même lecture : le jeu n'a pas encore fusionné
+            if SuiviFM.memesValeurs(avant, lecture) { return true }
+
+            //Fusion lisible sur le même objet
+            guard SuiviFM.memeObjet(avant.objet, lecture.objet),
+                  let fusion = FusionFM.constater(avant: avant.objet, apres: lecture.objet, catalogue: catalogue,
+                                                  reliquatAvant: avant.reliquat, reliquatApres: lecture.reliquat)
+            else { return false }
+
+            //Gain sur la rune cliquée seulement, quand on la connaît
+            guard let rune else { return true }
+            return fusion.gains.isEmpty || fusion.gains == [rune.effet: rune.puissance]
         }
     }
 }

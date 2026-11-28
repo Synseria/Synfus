@@ -85,7 +85,7 @@ struct AtelierFMTests {
     @Test("Une séance : chaque fusion comptée, sur des lectures confirmées ; un autre objet repart de zéro")
     func seance() {
         func atelier(_ lignes: [ObjetFM.Ligne], _ reliquat: Double = 0) -> AtelierFM {
-            AtelierFM(objet: ObjetFM(lignes: lignes), inconnues: [], reliquat: reliquat, historique: [], cadre: .zero)
+            AtelierFM(objet: ObjetFM(lignes: lignes), inconnues: [], reliquat: reliquat, historique: [], cadre: .zero, cadreTable: .zero)
         }
         var suivi = SuiviFM()
         /// Deux lectures identiques de suite : une lecture sûre.
@@ -131,6 +131,38 @@ struct AtelierFMTests {
         #expect(!seconde.historique.isEmpty)
     }
 
+    @Test("Bornée à la table, la lecture garde l'objet, le reliquat et les cases des runes, sans l'historique")
+    func lectureTable() throws {
+        let premiere = try lu(FixturesAtelierFM.apresTroisRunes)
+        let zone = ForgemagieModele.autour(premiere.cadreTable)
+        let r = zone.rect
+        let dedans = FixturesAtelierFM.apresTroisRunes.filter { r.contains($0.cadre) }.map {
+            DetectionZones.TexteVu(texte: $0.texte, cadre: CGRect(x: ($0.cadre.minX - r.minX) / r.width, y: ($0.cadre.minY - r.minY) / r.height,
+                                                                width: $0.cadre.width / r.width, height: $0.cadre.height / r.height))
+        }
+        let seconde = try lu(ForgemagieModele.dansLeContenu(dedans, region: zone))
+        #expect(seconde.objet == premiere.objet)
+        #expect(seconde.reliquat == premiere.reliquat)
+        // Au flottant près : la région aller-retour arrondit.
+        let (a, b) = (try #require(seconde.runes), try #require(premiere.runes))
+        #expect(zip(a.colonnes, b.colonnes).allSatisfy { abs($0 - $1) < 1e-9 })
+        #expect(a.rangees.keys.sorted() == b.rangees.keys.sorted() && a.rangees.allSatisfy { abs($0.value - (b.rangees[$0.key] ?? 0)) < 1e-9 })
+        #expect(seconde.historique.isEmpty)
+        #expect(zone.largeur < ForgemagieModele.autour(premiere.cadre).largeur)
+    }
+
+    @Test("Le clic sur une case de rune la désigne ; à côté, aucune")
+    func runeSousLeClic() throws {
+        let runes = try #require(try lu(FixturesAtelierFM.apresTroisRunes).runes)
+        let pa = try #require(runes.centre(effet: 125, rang: .pa))
+        #expect(runes.rune(sous: pa).map { "\($0.effet) \($0.rang)" } == "125 pa")
+        let ra = try #require(runes.centre(effet: 174, rang: .ra))
+        #expect(runes.rune(sous: CGPoint(x: ra.x + runes.pas * 0.3, y: ra.y)).map { "\($0.effet) \($0.rang)" } == "174 ra")
+        // Sur la colonne Modif., ou entre deux rangées éloignées : rien.
+        #expect(runes.rune(sous: CGPoint(x: pa.x - 3 * runes.pas, y: pa.y)) == nil)
+        #expect(runes.rune(sous: CGPoint(x: pa.x, y: 0.95)) == nil)
+    }
+
     @Test("La région suivante entoure l'atelier lu, bornée au contenu")
     func region() {
         let zone = ForgemagieModele.autour(CGRect(x: 0.02, y: 0.3, width: 0.5, height: 0.6))
@@ -146,38 +178,63 @@ struct AtelierFMTests {
 
 @Suite("Lecture sûre après un clic dans l'atelier")
 struct AttenteClicTests {
+    private let catalogue = ForgemagieTests.catalogue
+
     private func atelier(_ valeur: Int) -> AtelierFM {
         AtelierFM(objet: ObjetFM(lignes: [.init(effet: 125, valeur: valeur, max: 45)]), inconnues: [], reliquat: 0,
-                  historique: [], cadre: .zero)
+                  historique: [], cadre: .zero, cadreTable: .zero)
     }
 
     private let t0 = Date(timeIntervalSinceReferenceDate: 0)
 
-    private func lire(_ attente: inout SuiviFM.AttenteClic, _ lu: AtelierFM?, a date: Date) -> Bool {
-        attente.lu(lu, a: date)
+    private func atelier(_ lignes: [ObjetFM.Ligne], reliquat: Double = 0) -> AtelierFM {
+        AtelierFM(objet: ObjetFM(lignes: lignes), inconnues: [], reliquat: reliquat, historique: [], cadre: .zero, cadreTable: .zero)
     }
 
-    @Test("Une fusion : la valeur change, sûre à la deuxième lecture identique")
+    @Test("Une fusion : finie à la première lecture retenue qui change")
     func fusion() {
-        var attente = SuiviFM.AttenteClic(le: t0, avant: atelier(34))
-        // Le jeu n'a pas encore montré la fusion.
-        #expect(!lire(&attente, atelier(34), a: t0.addingTimeInterval(0.25)))
-        #expect(!lire(&attente, atelier(39), a: t0.addingTimeInterval(0.6)))
-        #expect(lire(&attente, atelier(39), a: t0.addingTimeInterval(0.95)))
+        let attente = SuiviFM.AttenteClic(le: t0, avant: atelier(34))
+        // Le jeu n'a pas encore montré la fusion, ou la lecture n'est pas retenue.
+        #expect(!attente.lu(atelier(34), sure: true, a: t0.addingTimeInterval(0.1)))
+        #expect(!attente.lu(atelier(39), sure: false, a: t0.addingTimeInterval(0.15)))
+        #expect(attente.lu(atelier(39), sure: true, a: t0.addingTimeInterval(0.2)))
     }
 
-    @Test("Un clic qui ne fusionne rien : sûre une fois la lecture stable assez longtemps")
+    @Test("Un clic qui ne fusionne rien : fini quand la lecture reste la même assez longtemps")
     func rienFusionne() {
-        var attente = SuiviFM.AttenteClic(le: t0, avant: atelier(34))
-        #expect(!lire(&attente, atelier(34), a: t0.addingTimeInterval(0.25)))
-        #expect(!lire(&attente, atelier(34), a: t0.addingTimeInterval(0.6)))
-        #expect(lire(&attente, atelier(34), a: t0.addingTimeInterval(1.5)))
+        let attente = SuiviFM.AttenteClic(le: t0, avant: atelier(34))
+        #expect(!attente.lu(atelier(34), sure: true, a: t0.addingTimeInterval(0.3)))
+        #expect(attente.lu(atelier(34), sure: true, a: t0.addingTimeInterval(0.7)))
     }
 
     @Test("Rien de lu : on cesse d'attendre au bout du délai")
     func delai() {
-        var attente = SuiviFM.AttenteClic(le: t0, avant: nil)
-        #expect(!lire(&attente, nil, a: t0.addingTimeInterval(1)))
-        #expect(lire(&attente, nil, a: t0.addingTimeInterval(4.5)))
+        let attente = SuiviFM.AttenteClic(le: t0, avant: nil)
+        #expect(!attente.lu(nil, sure: false, a: t0.addingTimeInterval(1)))
+        #expect(attente.lu(nil, sure: false, a: t0.addingTimeInterval(2.5)))
+    }
+
+    @Test("Plausible après le clic : la même lecture, ou la rune cliquée passée, les autres lignes au plus égales")
+    func plausible() {
+        let avant = atelier([.init(effet: 125, valeur: 34, max: 45), .init(effet: 174, valeur: 100, max: 200)])
+        let rune = SuiviFM.AttenteClic.Rune(effet: 125, puissance: 5)
+        let attente = SuiviFM.AttenteClic(le: t0, avant: avant, rune: rune)
+        // Rien encore.
+        #expect(attente.plausible(avant, catalogue: catalogue))
+        // Succès critique de la rune cliquée, puis succès neutre qui coûte de l'Initiative.
+        #expect(attente.plausible(atelier([.init(effet: 125, valeur: 39, max: 45), .init(effet: 174, valeur: 100, max: 200)]), catalogue: catalogue))
+        #expect(attente.plausible(atelier([.init(effet: 125, valeur: 39, max: 45), .init(effet: 174, valeur: 90, max: 200)]), catalogue: catalogue))
+        // Une autre ligne qui monte : pas la rune cliquée.
+        #expect(!attente.plausible(atelier([.init(effet: 125, valeur: 34, max: 45), .init(effet: 174, valeur: 110, max: 200)]), catalogue: catalogue))
+        // Un chiffre mal lu (+3 Vitalité) : pas une fusion qu'on sache lire.
+        #expect(!attente.plausible(atelier([.init(effet: 125, valeur: 37, max: 45), .init(effet: 174, valeur: 100, max: 200)]), catalogue: catalogue))
+        // Un autre objet.
+        #expect(!attente.plausible(atelier([.init(effet: 125, valeur: 300, max: 400)]), catalogue: catalogue))
+    }
+
+    @Test("Sans atelier d'avant le clic, rien n'est plausible d'emblée")
+    func sansAvant() {
+        let attente = SuiviFM.AttenteClic(le: t0, avant: nil)
+        #expect(!attente.plausible(atelier(34), catalogue: catalogue))
     }
 }

@@ -3,14 +3,16 @@ import CoreGraphics
 import Foundation
 
 /// L'assistant de forgemagie, tant que son panneau est ouvert : le catalogue
-/// des runes (DofusDB, gardé sur le disque), une lecture de l'atelier du perso
-/// devant toutes les `intervalle` secondes, une séance par perso, et la cible
-/// de jet voulue. La première lecture cherche l'atelier dans tout le contenu ;
-/// trouvé, les suivantes se bornent à son cadre. Une image identique à la
-/// précédente ne repasse pas par l'OCR. Un clic du joueur dans l'atelier fait
-/// relire aussitôt, et vite, jusqu'à une lecture sûre (`enLecture`) ; la rune
-/// conseillée est entourée sur le jeu (`CalqueSurJeu`). Lire et conseiller
-/// seulement : le clic est observé, jamais émis ; rien n'est posé ni fusionné.
+/// des runes (DofusDB, gardé sur le disque), une séance par perso, et la cible
+/// de jet voulue. L'atelier du perso devant se capture toutes les
+/// `intervalle` : la première lecture le cherche dans tout le contenu ; trouvé,
+/// les suivantes se bornent à sa table et son reliquat, sans l'historique.
+/// Une image identique à la précédente ne repasse pas par l'OCR et confirme
+/// la lecture d'avant. Après un clic du joueur dans l'atelier, la lecture
+/// plausible pour ce clic est retenue d'emblée (`AttenteClic.plausible`) ; la
+/// rune conseillée est entourée sur le jeu (`CalqueSurJeu`). Lire et
+/// conseiller seulement : le clic est observé, jamais émis ; rien n'est posé
+/// ni fusionné.
 @MainActor
 final class ForgemagieModele: ObservableObject {
     static let shared = ForgemagieModele()
@@ -26,15 +28,19 @@ final class ForgemagieModele: ObservableObject {
     @Published private(set) var cibles: [Int: Int] = [:]
     /// Un clic dans l'atelier attend sa lecture sûre : le conseil d'avant ne vaut plus.
     @Published private(set) var enLecture = false
+    /** Difficulté d'atteindre les cibles depuis la dernière lecture retenue **/
+    @Published private(set) var difficulte: DifficulteFM?
 
     var suivi: SuiviFM { perso.flatMap { suivis[$0] } ?? SuiviFM() }
 
-    static let intervalle: Duration = .milliseconds(1500)
-    /// Après un clic : le temps que le jeu montre la fusion, puis des lectures serrées.
-    static let attenteApresClic: Duration = .milliseconds(250)
-    static let intervalleApresClic: Duration = .milliseconds(350)
-    /// L'atelier absent, on regarde moins souvent : l'OCR du contenu entier coûte.
-    static let intervalleAbsent: Duration = .seconds(5)
+    /** Entre deux captures de l'atelier : une image identique ne coûte qu'une empreinte **/
+    static let intervalle: Duration = .milliseconds(50)
+    /** Dofus pas devant : rien à lire, on regarde moins souvent **/
+    static let intervalleDerriere: Duration = .milliseconds(500)
+    /** L'atelier absent : l'OCR du contenu entier coûte **/
+    static let intervalleAbsent: Duration = .seconds(3)
+    /** Sans clic en attente, deux OCR d'images qui bougent (survol, défilement) à cet écart au moins **/
+    static let ecartOCR: TimeInterval = 0.12
     /// Autour du dernier cadre lu : l'atelier se déplace peu, la table s'allonge.
     nonisolated private static let marge = 0.08
     /// Après un téléchargement manqué, le suivant attend.
@@ -51,6 +57,17 @@ final class ForgemagieModele: ObservableObject {
     private var moniteurClic: Any?
     /// Le clic en attente de sa lecture sûre.
     private var clic: SuiviFM.AttenteClic?
+    /** Fin du dernier OCR **/
+    private var dernierOCR = Date.distantPast
+    /** Reconnaissance de l'objet en cours, candidats de chaque requête faite, et le dernier échec réseau **/
+    private var reconnaissance: Task<Void, Never>?
+    private var candidats: [String: [ObjetConnu]] = [:]
+    private var echecReconnaissance = Date.distantPast
+    /** Après un échec réseau, la requête suivante attend **/
+    private static let delaiReconnaissance: TimeInterval = 10
+    /** Estimation de la difficulté en cours, et ses entrées **/
+    private var estimation: Task<Void, Never>?
+    private var entreesDifficulte: (ConseilFM.Etat, [Int: Int])?
     // Paresseux : la vue observe `shared`, qui ne doit pas se construire pendant sa propre initialisation.
     private lazy var calque = CalqueSurJeu(CalqueForgemagie())
 
@@ -92,6 +109,11 @@ final class ForgemagieModele: ObservableObject {
         derniereLecture = nil
         cibles = [:]
         absent = false
+        reconnaissance?.cancel()
+        reconnaissance = nil
+        estimation?.cancel()
+        entreesDifficulte = nil
+        difficulte = nil
     }
 
     // MARK: - Cible
@@ -99,45 +121,206 @@ final class ForgemagieModele: ObservableObject {
     /// La cible d'une ligne : celle choisie, sinon son jet max, sinon sa valeur (une exo).
     func cible(_ ligne: ObjetFM.Ligne) -> Int { cibles[ligne.effet] ?? ligne.max ?? ligne.valeur }
 
-    /// Un cran de cible : la puissance de la plus petite rune de l'effet (5 en Vitalité, 10 en Initiative).
-    func changerCible(_ ligne: ObjetFM.Ligne, de sens: Int) {
-        let pas = catalogue?.runes[ligne.effet]?.first?.puissance ?? 1
-        let nouvelle = max(0, cible(ligne) + sens * pas)
-        cibles[ligne.effet] = nouvelle == (ligne.max ?? ligne.valeur) ? nil : nouvelle
+    /**
+     * Cible d'une ligne fixée - Le jet max n'est pas retenu comme choix
+     */
+    func fixerCible(_ ligne: ObjetFM.Ligne, a valeur: Int) {
+        //Cible bornée à zéro, oubliée au jet max
+        let nouvelle = max(0, valeur)
+        var nouvelles = cibles
+        nouvelles[ligne.effet] = nouvelle == (ligne.max ?? ligne.valeur) ? nil : nouvelle
+        changerCibles(nouvelles)
     }
 
     /// Le jet parfait : chaque ligne vise son jet max.
-    func jetParfait() { cibles = [:] }
+    func jetParfait() { changerCibles([:]) }
 
-    /// Les runes conseillées sur la dernière lecture sûre, la meilleure d'abord.
+    /**
+     * Cibles changées - Gardées avec l'objet s'il est épinglé
+     */
+    private func changerCibles(_ nouvelles: [Int: Int]) {
+        //Arrêt si rien ne change
+        guard nouvelles != cibles else { return }
+
+        //Cibles en place, et sur l'objet épinglé
+        cibles = nouvelles
+        revoirDifficulte()
+        if let id = suivi.objetConnu?.id {
+            let prefs = Preferences.shared
+            let liste = ObjetFMEpingle.cibles(nouvelles, de: id, dans: prefs.objetsFM)
+            if liste != prefs.objetsFM { prefs.objetsFM = liste }
+        }
+    }
+
+    // MARK: - Objet
+
+    /** Objet reconnu sur l'atelier du perso devant **/
+    var objetConnu: ObjetConnu? { suivi.objetConnu }
+
+    /** L'objet reconnu est épinglé **/
+    var epingle: Bool { objetConnu.map { objet in Preferences.shared.objetsFM.contains { $0.objet.id == objet.id } } ?? false }
+
+    /**
+     * Gestion du bouton d'épingle - L'objet reconnu épinglé avec ses cibles, ou désépinglé
+     */
+    func basculerEpingle() {
+        //Arrêt sans objet reconnu
+        guard let objet = objetConnu else { return }
+
+        //Bascule dans la liste des préférences
+        let prefs = Preferences.shared
+        prefs.objetsFM = ObjetFMEpingle.basculer(objet, cibles: cibles, dans: prefs.objetsFM)
+    }
+
+    /**
+     * Gestion du bouton « Nouvel objet » - La séance du perso repart de zéro, l'atelier se relit
+     */
+    func nouvelObjet() {
+        //Arrêt sans perso suivi
+        guard let perso else { return }
+
+        //Séance remise à zéro, cibles oubliées, relecture complète
+        var suivi = suivis[perso] ?? SuiviFM()
+        suivi.nouvelObjet()
+        suivis[perso] = suivi
+        cibles = [:]
+        derniereLecture = nil
+        empreinte = nil
+        region = nil
+        boucler(apres: .zero)
+    }
+
+    /**
+     * Reconnaissance de l'objet sur l'atelier - Parmi les candidats déjà connus, sinon par DofusDB
+     */
+    private func reconnaitre(perso devant: String, catalogue: CatalogueFM) {
+        //Arrêt si l'objet est reconnu ou une recherche en cours
+        guard let atelier = suivis[devant]?.atelier, suivis[devant]?.objetConnu == nil, reconnaissance == nil else { return }
+
+        //Parmi les candidats de la requête de ces lignes, déjà rendus
+        let lues = atelier.lignesLues
+        guard let requete = ObjetsConnusDofusDB.requete(lues, catalogue: catalogue) else { return }
+        if let connus = candidats[requete.cle] {
+            if let objet = ObjetConnu.reconnaitre(lues, parmi: connus) { reconnu(objet, perso: devant) }
+            return
+        }
+
+        //Requête à DofusDB, espacée après un échec
+        guard Date().timeIntervalSince(echecReconnaissance) >= Self.delaiReconnaissance else { return }
+        reconnaissance = Task { [weak self] in
+            //Candidats rendus, ou échec noté
+            let trouves = try? await ObjetsConnusDofusDB.candidats(requete, catalogue: catalogue)
+            guard let self, !Task.isCancelled else { return }
+            self.reconnaissance = nil
+            guard let trouves else {
+                self.echecReconnaissance = Date()
+                return
+            }
+
+            //Objet reconnu sur la lecture du moment
+            self.candidats[requete.cle] = trouves
+            if let lues = self.suivis[devant]?.atelier?.lignesLues, let objet = ObjetConnu.reconnaitre(lues, parmi: trouves) {
+                self.reconnu(objet, perso: devant)
+            }
+        }
+    }
+
+    /**
+     * Objet reconnu pour un perso - Ses bornes dans la séance, ses cibles épinglées reprises
+     */
+    private func reconnu(_ objet: ObjetConnu, perso devant: String) {
+        //Séance complétée par l'objet
+        guard var suivi = suivis[devant], suivi.objetConnu == nil else { return }
+        suivi.reconnu(objet)
+        suivis[devant] = suivi
+
+        //Cibles de l'objet épinglé, pour le perso devant
+        if devant == perso, let epingle = Preferences.shared.objetsFM.first(where: { $0.objet.id == objet.id }) {
+            cibles = epingle.cibles
+            revoirDifficulte()
+        }
+    }
+
+    /** L'objet lu tel que le conseil le voit ; `nil` sans lecture retenue **/
+    var etatConseil: ConseilFM.Etat? {
+        //Dernière lecture retenue, niveau de l'objet reconnu
+        guard let atelier = suivi.atelier else { return nil }
+        return ConseilFM.Etat(objet: atelier.objet, mins: atelier.mins, reliquat: atelier.reliquat ?? 0, niveau: suivi.objetConnu?.niveau)
+    }
+
+    /// Les runes conseillées sur la dernière lecture retenue, la meilleure d'abord.
     func propositions(nombre: Int) -> [ConseilFM.Proposition] {
-        guard let catalogue, let atelier = suivi.atelier else { return [] }
-        return ConseilFM.propositions(objet: atelier.objet, cible: cible, reliquat: atelier.reliquat,
-                                      catalogue: catalogue, nombre: nombre)
+        guard let catalogue, let etat = etatConseil else { return [] }
+        return ConseilFM.propositions(etat, cibles: cibles, catalogue: catalogue, nombre: nombre)
+    }
+
+    /**
+     * Difficulté revue - Estimée hors du fil principal quand l'objet lu ou les cibles changent
+     */
+    private func revoirDifficulte() {
+        //Arrêt si rien n'a changé
+        let entrees = etatConseil.map { ($0, cibles) }
+        guard entrees?.0 != entreesDifficulte?.0 || entrees?.1 != entreesDifficulte?.1 else { return }
+        entreesDifficulte = entrees
+        estimation?.cancel()
+
+        //Sans lecture ni catalogue : pas de difficulté
+        guard let catalogue, let (etat, cibles) = entrees else {
+            difficulte = nil
+            return
+        }
+
+        //Simulation détachée, publiée si les entrées sont toujours celles-là
+        estimation = Task { [weak self] in
+            let resultat = await Task.detached(priority: .utility) {
+                DifficulteFM.estimer(etat, cibles: cibles, catalogue: catalogue)
+            }.value
+            guard let self, !Task.isCancelled, self.entreesDifficulte?.0 == etat, self.entreesDifficulte?.1 == cibles else { return }
+            self.difficulte = resultat
+        }
     }
 
     // MARK: - Clic et calque
 
-    /// Un clic du joueur dans l'atelier (une fusion, peut-être) : on relit tout
-    /// de suite, puis serré, jusqu'à une lecture sûre.
+    /**
+     * Gestion d'un clic du joueur dans l'atelier - Une fusion, peut-être : relecture immédiate
+     *
+     * La case de rune sous le clic, si c'en est une, borne ce que la lecture
+     * suivante peut montrer pour être retenue d'emblée.
+     */
     private func clique() {
+        //Arrêt hors de l'atelier du perso devant
         guard tache != nil, !absent, let region, let fenetre = FenetreJeu.devant(), fenetre.perso == perso,
               let pointeur = fenetre.pointeur(), region.rect.contains(pointeur) else { return }
-        clic = SuiviFM.AttenteClic(le: Date(), avant: suivi.atelier)
+
+        //Rune sous le clic et sa puissance
+        let atelier = suivi.atelier
+        let rune = atelier?.runes?.rune(sous: pointeur).flatMap { cliquee in
+            catalogue?.runes[cliquee.effet]?.first { $0.rang == cliquee.rang }
+                .map { SuiviFM.AttenteClic.Rune(effet: $0.effet, puissance: $0.puissance) }
+        }
+
+        //Attente de la lecture, conseil voilé, relecture tout de suite
+        clic = SuiviFM.AttenteClic(le: Date(), avant: atelier, rune: rune)
+        DiagnosticFM.shared.clic()
         if !enLecture { enLecture = true }
         revoirCalque()
-        boucler(apres: Self.attenteApresClic)
+        boucler(apres: .zero)
     }
 
-    /// Une lecture depuis le clic (`nil` : rien de lu) ; sûre, le conseil revient.
-    private func suivreClic(_ atelier: AtelierFM?) {
-        guard var attente = clic else { return }
-        if attente.lu(atelier, a: Date()) {
-            clic = nil
-            enLecture = false
-        } else {
-            clic = attente
-        }
+    /**
+     * Lecture vue depuis le clic - Le conseil revient quand l'attente est finie
+     *
+     * `nil` : rien de lu ; `sure` : la lecture a été retenue.
+     */
+    private func suivreClic(_ atelier: AtelierFM?, sure: Bool) {
+        //Arrêt sans clic en attente, ou attente pas finie
+        guard let attente = clic, attente.lu(atelier, sure: sure, a: Date()) else { return }
+
+        //Fin de l'attente, conseil rendu
+        clic = nil
+        enLecture = false
+        DiagnosticFM.shared.conseilRendu()
     }
 
     /// Le calque sur le jeu : la rune conseillée entourée, tant que l'atelier
@@ -160,8 +343,8 @@ final class ForgemagieModele: ObservableObject {
     private func chargerCatalogue() {
         guard catalogue == nil, telechargement == nil else { return }
         let gardees = CatalogueFMDofusDB.gardees()
-        if let gardees { catalogue = CatalogueFM(effets: gardees.effets, runes: gardees.runes) }
-        guard DofusDB.perimee(depuis: gardees?.date, maintenant: Date()),
+        if let gardees { catalogue = gardees.catalogue }
+        guard DofusDB.perimee(depuis: gardees?.date, maintenant: Date()) || gardees?.aCompleter == true,
               Date().timeIntervalSince(dernierEssai) >= Self.delaiNouvelEssai else { return }
         dernierEssai = Date()
         telechargement = Task {
@@ -169,7 +352,7 @@ final class ForgemagieModele: ObservableObject {
             do {
                 let neuves = try await CatalogueFMDofusDB.telecharger()
                 try? CatalogueFMDofusDB.garder(neuves)
-                catalogue = CatalogueFM(effets: neuves.effets, runes: neuves.runes)
+                catalogue = neuves.catalogue
                 catalogueIndisponible = false
             } catch {
                 catalogueIndisponible = catalogue == nil
@@ -177,59 +360,86 @@ final class ForgemagieModele: ObservableObject {
         }
     }
 
-    /// Une lecture ; rend la pause avant la suivante.
+    /**
+     * Lecture de l'atelier - Pause avant la suivante
+     */
     private func lire() async -> Duration {
+        //Catalogue et calque, quoi qu'il arrive
         chargerCatalogue()
         defer { revoirCalque() }
-        suivreClic(nil)
+        suivreClic(nil, sure: false)
+
+        //Arrêt sans catalogue ni perso Dofus devant
         guard let catalogue, WindowManager.shared.frontmostIsDofus, let devant = LecteurEcran.shared.persoDevant
-        else { return Self.intervalle }
-        let pause = clic == nil ? Self.intervalle : Self.intervalleApresClic
+        else { return Self.intervalleDerriere }
+
+        //Capture de la table, ou du contenu entier tant que l'atelier n'est pas trouvé
         let zone = region ?? ZoneEcran.entiere
+        let debut = Date()
         guard let image = await LecteurEcran.shared.imageDevant(region: zone), !Task.isCancelled else { return Self.intervalle }
-        // Rien n'a bougé : pas d'OCR.
+        DiagnosticFM.shared.capture(Date().timeIntervalSince(debut))
+
+        //Image inchangée : pas d'OCR, la lecture d'avant est confirmée
         let signature = Self.empreinte(image)
         if signature == empreinte {
-            // L'image n'a pas bougé : la même lecture, qui confirme la précédente.
             if let derniere = derniereLecture, derniere.perso == devant {
-                appliquer(derniere.atelier, perso: devant, catalogue: catalogue)
-                suivreClic(derniere.atelier)
+                appliquer(derniere.atelier, perso: devant, catalogue: catalogue, sure: true)
+                suivreClic(derniere.atelier, sure: true)
             }
-            return absent ? Self.intervalleAbsent : pause
+            return absent ? Self.intervalleAbsent : Self.intervalle
         }
+
+        //Image qui bouge sans clic (survol, défilement) : OCR espacés
+        DiagnosticFM.shared.changement()
+        if clic == nil, Date().timeIntervalSince(dernierOCR) < Self.ecartOCR { return Self.intervalle }
+
+        //OCR de l'image nouvelle
         empreinte = signature
+        let debutOCR = Date()
         let textes = Self.dansLeContenu(await LecteurEcran.shared.textes(image: image), region: zone)
+        dernierOCR = Date()
+        DiagnosticFM.shared.ocr(dernierOCR.timeIntervalSince(debutOCR))
         guard !Task.isCancelled else { return Self.intervalle }
+
+        //Atelier perdu dans la table : il a bougé ou s'est fermé, on le recherche partout
         guard let atelier = AtelierFM.lire(textes, catalogue: catalogue) else {
-            // Perdu dans le cadre : l'atelier a bougé ou s'est fermé, on le recherche partout.
             if region != nil {
                 region = nil
                 empreinte = nil
-                return pause
+                return Self.intervalle
             }
             if !absent { absent = true }
             return Self.intervalleAbsent
         }
+
+        //Atelier lu : la suite se borne à sa table
         absent = false
-        region = Self.autour(atelier.cadre)
+        region = Self.autour(atelier.cadreTable)
         derniereLecture = (devant, atelier)
-        appliquer(atelier, perso: devant, catalogue: catalogue)
-        suivreClic(atelier)
-        return pause
+
+        //Retenue d'emblée si plausible pour le clic en attente
+        let sure = clic?.plausible(atelier, catalogue: catalogue) ?? false
+        appliquer(atelier, perso: devant, catalogue: catalogue, sure: sure)
+        suivreClic(atelier, sure: sure)
+        return Self.intervalle
     }
 
     /// Une lecture versée à la séance du perso. Un autre perso, ou un autre
     /// objet sur l'atelier : la cible réglée ne vaut plus.
-    private func appliquer(_ atelier: AtelierFM, perso devant: String, catalogue: CatalogueFM) {
+    private func appliquer(_ atelier: AtelierFM, perso devant: String, catalogue: CatalogueFM, sure: Bool) {
         if perso != devant {
             perso = devant
             cibles = [:]
         }
         var suivi = suivis[devant] ?? SuiviFM()
         let objet = suivi.objet
-        suivi.lu(atelier, catalogue: catalogue)
+        suivi.lu(atelier, catalogue: catalogue, sure: sure)
         if suivi.objet != objet { cibles = [:] }
         if suivi != suivis[devant] { suivis[devant] = suivi }
+
+        //Objet à reconnaître
+        reconnaitre(perso: devant, catalogue: catalogue)
+        revoirDifficulte()
     }
 
     /// Les cadres des textes d'une région, ramenés au contenu entier.
@@ -256,4 +466,19 @@ final class ForgemagieModele: ObservableObject {
         let r = cadre.insetBy(dx: -marge, dy: -marge).intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
         return ZoneEcran(x: r.minX, y: r.minY, largeur: r.width, hauteur: r.height)
     }
+
+    #if DEBUG
+    /**
+     * Séance d'exemple des captures - Rien ne se lit à l'écran ni ne se télécharge
+     */
+    func poserPourCaptures(catalogue: CatalogueFM, suivi: SuiviFM, perso: String, cibles: [Int: Int], difficulte: DifficulteFM?) {
+        //Catalogue, séance du perso, cibles et difficulté posés tels quels
+        self.catalogue = catalogue
+        suivis = [perso: suivi]
+        self.perso = perso
+        self.cibles = cibles
+        self.difficulte = difficulte
+        absent = false
+    }
+    #endif
 }

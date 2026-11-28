@@ -537,6 +537,11 @@ struct PreferencesTests {
     /// défauts dépendent du type de clavier de la machine.
     private static let themeEmpreinte = Jetons.Theme(teinte: 200, fond: .teinte(34), suivreLeSysteme: false, clarte: 600)
 
+    /// Un objet de forgemagie épinglé, sa Vitalité visée à 50.
+    private static let ailesEpinglees = ObjetFMEpingle(
+        objet: ObjetConnu(id: 8919, noms: ["fr": "Ailes"], niveau: 30, icone: 17022, jets: [.init(effet: 125, min: 36, max: 45)]),
+        cibles: [125: 50])
+
     private static let empreinte = """
     {"advanceModifier":"option","advanceOnClick":true,
      "arrangeHotKey":{"keyCode":40,"modifiers":256},"attentionAction":"focus",
@@ -554,6 +559,7 @@ struct PreferencesTests {
      "quetesValides":{"18":[102,104]},"quetesMasquerObjets":true,
      "quetesCompact":false,"panneauxPlies":{"quetes":312},"quetesConsigne":false,"quetesVignettes":true,
      "quetesEnCours":{"18":104},"quetesCocherSuivi":false,"quetesDecoches":{"18":[103]},"quetesCochesLues":{"18":[104]},"quetesRessourcesCochees":{"18":[1747]},
+     "objetsFM":[{"objet":{"id":8919,"noms":{"fr":"Ailes"},"niveau":30,"icone":17022,"jets":[{"effet":125,"min":36,"max":45}]},"cibles":{"125":50}}],
      "equipes":[{"membres":["Amarine"]},{"membres":["Nelo"]}],
      "hotKeys":[{"keyCode":18,"modifiers":256},null,{"keyCode":20,"modifiers":2048},null,null,null,null,null,null,null],
      "inviteFormat":"/w %nom go","inviteGroupee":true,
@@ -656,6 +662,7 @@ struct PreferencesTests {
         #expect(prefs.quetesDecoches == ["18": [103]])
         #expect(prefs.quetesCochesLues == ["18": [104]])
         #expect(prefs.quetesRessourcesCochees == ["18": [1747]])
+        #expect(prefs.objetsFM == [Self.ailesEpinglees])
         #expect(prefs.chasseHotKey == HotKey(keyCode: 5, modifiers: 2048))
         #expect(prefs.bossChoisi == .special(.kimbo))
         #expect(prefs.nomsBossChoisi == ["fr": "Bouftou Royal"])
@@ -737,6 +744,7 @@ struct PreferencesTests {
         prefs.quetesDecoches = ["18": [103]]
         prefs.quetesCochesLues = ["18": [104]]
         prefs.quetesRessourcesCochees = ["18": [1747]]
+        prefs.objetsFM = [Self.ailesEpinglees]
         prefs.chasseHotKey = HotKey(keyCode: 5, modifiers: 2048)
         prefs.quetesHotKey = nil
         prefs.bossHotKey = nil
@@ -779,7 +787,7 @@ struct PreferencesTests {
          "lieuxFavoris":[],"pnjsFavoris":[],"paletteRecents":[],"paletteTri":"auto","paletteFrequentation":{},"quetesEpinglees":[],"quetesEtape":{},
          "quetesValides":{},"quetesMasquerObjets":false,
          "quetesCompact":true,"quetesConsigne":true,"quetesVignettes":false,
-         "quetesEnCours":{},"quetesCocherSuivi":true,"quetesDecoches":{},"quetesCochesLues":{},"quetesRessourcesCochees":{}}
+         "quetesEnCours":{},"quetesCocherSuivi":true,"quetesDecoches":{},"quetesCochesLues":{},"quetesRessourcesCochees":{},"objetsFM":[]}
         """
         #expect(canonique(store.donnees(pour: Preferences.key)) == canonique(Data(attendu.utf8)))
     }

@@ -12,15 +12,29 @@ struct AtelierFM: Equatable, Sendable {
     let objet: ObjetFM
     /// Les lignes dont le nom n'est d'aucun effet connu : gardées telles quelles.
     let inconnues: [String]
+    /** Jet min lu de chaque ligne naturelle : avec le max, il reconnaît l'objet **/
+    var mins: [Int: Int] = [:]
     /// « reliquat : N », le puits que le jeu affiche.
     let reliquat: Double?
     /// L'historique, de haut en bas : la plus récente entrée en bas.
     let historique: [TexteFM.Entree]
-    /// Ce que couvrent l'en-tête, la table et l'historique, dans le repère des
-    /// textes : la lecture suivante peut s'y borner.
+    /// Ce que couvrent l'en-tête, la table et l'historique, dans le repère des textes.
     let cadre: CGRect
+    /** Reliquat, en-tête et table sans l'historique : la lecture suivante s'y borne, l'OCR y coûte moins **/
+    let cadreTable: CGRect
     /// Où se trouve chaque rune des lignes lues ; `nil` sans les en-têtes Pa et Ra.
     var runes: EmplacementsRunes?
+
+    /**
+     * Lignes lues avec leurs deux bornes - Ce qui reconnaît l'objet
+     */
+    var lignesLues: [ObjetConnu.LigneLue] {
+        //Lignes naturelles dont min et max sont lus
+        objet.lignes.compactMap { ligne in
+            guard let max = ligne.max, let min = mins[ligne.effet] else { return nil }
+            return ObjetConnu.LigneLue(effet: ligne.effet, min: min, max: max)
+        }
+    }
 
     /// Les cases des runes : une rangée par ligne de l'objet, une colonne par
     /// rang (simple, Pa, Ra), dans le repère des textes.
@@ -37,6 +51,30 @@ struct AtelierFM: Equatable, Sendable {
             guard colonnes.indices.contains(rang.rawValue), let y = rangees[effet] else { return nil }
             return CGPoint(x: colonnes[rang.rawValue], y: y)
         }
+
+        /**
+         * Case de rune sous un point - Effet et rang, `nil` hors des cases
+         *
+         * À une demi-case près en largeur ; en hauteur, à une demi-rangée près
+         * (l'écart entre deux rangées, sinon `hauteurSeule` pour une ligne seule).
+         */
+        func rune(sous point: CGPoint, hauteurSeule: CGFloat = 0.03) -> (effet: Int, rang: CatalogueFM.Rang)? {
+            //Colonne la plus proche, à une demi-case près
+            guard let colonne = colonnes.indices.min(by: { abs(colonnes[$0] - point.x) < abs(colonnes[$1] - point.x) }),
+                  abs(colonnes[colonne] - point.x) <= pas / 2, let rang = CatalogueFM.Rang(rawValue: colonne)
+            else { return nil }
+
+            //Hauteur d'une rangée : le plus petit écart entre deux rangées
+            let ys = rangees.values.sorted()
+            let ecarts = zip(ys, ys.dropFirst()).map { $1 - $0 }.filter { $0 > 0 }
+            let rangee = ecarts.min() ?? hauteurSeule * 2
+
+            //Rangée la plus proche, à une demi-rangée près
+            guard let (effet, y) = rangees.min(by: { abs($0.value - point.y) < abs($1.value - point.y) }),
+                  abs(y - point.y) <= rangee / 2
+            else { return nil }
+            return (effet, rang)
+        }
     }
 
     static func lire(_ textes: [DetectionZones.TexteVu], catalogue: CatalogueFM) -> AtelierFM? {
@@ -52,6 +90,7 @@ struct AtelierFM: Equatable, Sendable {
         // Les lignes de la table : un effet dans sa colonne, ses bornes à côté.
         var lignes: [ObjetFM.Ligne] = []
         var rangees: [Int: CGFloat] = [:]
+        var mins: [Int: Int] = [:]
         var inconnues: [String] = []
         var occupe = en.cadre
         let effets = textes.filter {
@@ -75,7 +114,11 @@ struct AtelierFM: Equatable, Sendable {
             // Ni min ni max : une exo (« - »). Un min sans max : une case mal lue.
             lignes.append(ObjetFM.Ligne(effet: effet.id, valeur: points, max: max, exo: min == nil && max == nil))
             rangees[effet.id] = texte.cadre.midY
+            if let min { mins[effet.id] = min }
         }
+
+        // Ce que la lecture suivante relit : l'en-tête, la table et le reliquat.
+        let table = occupe.union(reliquatVu?.cadre ?? occupe)
 
         // L'historique : à gauche de la table, sous la barre de fusion, sur
         // cinq pas et demi de colonne — le suivi de quêtes, plus à gauche, n'y
@@ -88,9 +131,9 @@ struct AtelierFM: Equatable, Sendable {
         let historique = colonne.compactMap { TexteFM.entree($0.texte) }
         for texte in colonne { occupe = occupe.union(texte.cadre) }
 
-        return AtelierFM(objet: ObjetFM(lignes: lignes.sorted { $0.effet < $1.effet }), inconnues: inconnues,
+        return AtelierFM(objet: ObjetFM(lignes: lignes.sorted { $0.effet < $1.effet }), inconnues: inconnues, mins: mins,
                          reliquat: reliquatVu.flatMap { TexteFM.reliquat([$0.texte]) }, historique: historique,
-                         cadre: occupe.union(reliquatVu?.cadre ?? occupe),
+                         cadre: occupe.union(table), cadreTable: table,
                          runes: en.colonnesRunes(textes, rangees: rangees).map { EmplacementsRunes(colonnes: $0, rangees: rangees) })
     }
 

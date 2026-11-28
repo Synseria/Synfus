@@ -576,29 +576,41 @@ struct CapturesTests {
     }
 
     /// L'assistant de forgemagie sur l'atelier d'une capture réelle (ses textes
-    /// seulement, `FixturesAtelierFM`) : runes conseillées, cibles, plafond.
+    /// seulement, `FixturesAtelierFM`), l'objet reconnu : titre, difficulté,
+    /// runes conseillées, cibles (une exo voulue), lignes jamais lues ; puis la
+    /// liste des objets épinglés.
     @Test("Capture de l'assistant de forgemagie", .enabled(if: dossier != nil))
     func forgemagie() throws {
         let dossier = URL(fileURLWithPath: try #require(Self.dossier), isDirectory: true)
         try FileManager.default.createDirectory(at: dossier, withIntermediateDirectories: true)
         let catalogue = ForgemagieTests.catalogue
         var suivi = SuiviFM()
-        for textes in [FixturesAtelierFM.tableQuiDefile, FixturesAtelierFM.tableQuiDefile] {
-            suivi.lu(try #require(AtelierFM.lire(textes, catalogue: catalogue)), catalogue: catalogue)
-        }
-        let atelier = try #require(suivi.atelier)
+        suivi.lu(try #require(AtelierFM.lire(FixturesAtelierFM.apresTroisRunes, catalogue: catalogue)), catalogue: catalogue, sure: true)
+        let ailes = ObjetConnu(id: 8919, noms: ["fr": "Ailes en bois améliorées"], niveau: 30, icone: 17022,
+                               jets: [.init(effet: 125, min: 36, max: 45), .init(effet: 174, min: 151, max: 200),
+                                      .init(effet: 158, min: 151, max: 200), .init(effet: 118, min: 5, max: 10)])
+        suivi.reconnu(ailes)
+        WindowPreviewService.shared.autoriserPourCaptures()
+        let modele = ForgemagieModele.shared
+        modele.poserPourCaptures(catalogue: catalogue, suivi: suivi, perso: "Amarine", cibles: [125: 55, 123: 3],
+                                 difficulte: DifficulteFM(verdict: .estimee(mediane: 42, p90: 118)))
+        Preferences.shared.objetsFM = [ObjetFMEpingle(objet: ailes, cibles: [125: 55, 123: 3])]
         for largeur in [ForgemagieVue.largeurs.lowerBound, ForgemagieVue.largeur, ForgemagieVue.largeurs.upperBound] {
-            let vue = VStack(alignment: .leading, spacing: Jetons.espace2) {
-                SeanceForgemagie(atelier: atelier, suivi: suivi, catalogue: catalogue)
-            }
-            .padding(Jetons.espace2)
-            .frame(width: largeur, alignment: .leading)
-            .surfaceFlottante()
+            let vue = ForgemagieVue()
+                .environment(\.largeurPanneau, largeur)
+                .padding(24)
+                .background(Self.fondCapture)
+                .environment(\.colorScheme, Self.schema)
+            try ecrire(vue, vers: dossier.appending(path: "forgemagie-\(Int(largeur)).png"))
+        }
+        ForgemagiePanel.shared.liste = true
+        let liste = ForgemagieVue()
             .padding(24)
             .background(Self.fondCapture)
             .environment(\.colorScheme, Self.schema)
-            try ecrire(vue, vers: dossier.appending(path: "forgemagie-\(Int(largeur)).png"))
-        }
+        try ecrire(liste, vers: dossier.appending(path: "forgemagie-liste.png"))
+        ForgemagiePanel.shared.liste = false
+        Preferences.shared.objetsFM = []
     }
 
     /// Une fiche de donjon aux données factices : une capture par onglet, la palette la fiche ouverte sous sa
