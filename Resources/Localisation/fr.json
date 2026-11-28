@@ -365,7 +365,7 @@
   "forgemagie.attente": "Ouvre l'atelier de forgemagie du jeu.",
   "forgemagie.catalogue.echec": "Runes indisponibles : DofusDB ne répond pas. Nouvel essai dans une minute.",
   "forgemagie.chargement": "Chargement des runes…",
-  "forgemagie.cible.aide": "La valeur visée : le jet max par défaut. Tape-la (Entrée rend le clavier au jeu), ou règle-la aux flèches ou à la molette. Au-delà du max, un over, jusqu'au plafond de la ligne (%lld).",
+  "forgemagie.cible.aide": "La valeur visée : le jet max par défaut. Tape-la (Entrée la valide), ou règle-la aux flèches ou à la molette ; vide, elle revient au jet max. Au-delà du max, un over, jusqu'au plafond de la ligne (%lld).",
   "forgemagie.comptes": "SC %lld · SN %lld · EC %lld",
   "forgemagie.comptes.aide": "Issues vues depuis que l'objet est sur l'atelier : succès critique, succès neutre, échec.",
   "forgemagie.conseil.apres": "→ %lld",

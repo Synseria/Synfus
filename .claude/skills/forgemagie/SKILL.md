@@ -73,7 +73,11 @@ Synfus lit l'atelier et l'affiche ; il ne pose ni ne fusionne jamais une rune (C
 - **Épingles** (`ObjetFMEpingle`, préférence `objetsFM`) : l'objet reconnu et ses cibles ; reposé sur
   l'atelier, il les reprend. La liste (bandeau) remplace la séance.
 - **Panneau** (`PanneauForgemagie`) : ne prend le clavier que pour un champ de cible (`ChampNombre`,
-  bornes 0…plafond, pas = la plus petite rune, flèches et molette) ; Entrée ou Échap le rend au jeu.
+  bornes 0…plafond, pas = la plus petite rune, flèches et molette, valeur prise en fin de saisie :
+  une frappe ne relance pas la simulation) ; Entrée ou Échap le retire et le repose sans clé, pour
+  que le jeu reprenne le clavier (à vérifier en jeu). Une cible sur une ligne pas encore lue n'est ni
+  conseillée ni une exo (`ciblesLues`). Après un clic, lecture et atelier d'avant se comparent
+  complétés (`SuiviFM.completer`) : une table défilée ne ferait pas tomber « Lecture… ».
   Hauteurs fixes au-dessus des lignes (trois rangées de conseil, pleines ou vides) : une cible
   changée ne fait pas sauter la ligne qu'on règle. Icônes des caractéristiques : `CatalogueFM.icone`
   (`dofusdb.fr/icons/characteristics`, caches de l'utilisateur).

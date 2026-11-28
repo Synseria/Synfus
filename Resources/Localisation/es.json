@@ -365,7 +365,7 @@
   "forgemagie.attente": "Abre el taller de forjamagia del juego.",
   "forgemagie.catalogue.echec": "Runas no disponibles: DofusDB no responde. Nuevo intento en un minuto.",
   "forgemagie.chargement": "Cargando las runas…",
-  "forgemagie.cible.aide": "El valor buscado: la tirada máxima por defecto. Escríbelo (Intro devuelve el teclado al juego) o ajústalo con las flechas o la rueda. Por encima del máximo, un over, hasta el tope de la línea (%lld).",
+  "forgemagie.cible.aide": "El valor buscado: la tirada máxima por defecto. Escríbelo (Intro lo confirma) o ajústalo con las flechas o la rueda; vacío, vuelve a la tirada máxima. Por encima del máximo, un over, hasta el tope de la línea (%lld).",
   "forgemagie.comptes": "EC %lld · EN %lld · F %lld",
   "forgemagie.comptes.aide": "Resultados vistos desde que el objeto está en el taller: éxito crítico, éxito neutro, fracaso.",
   "forgemagie.conseil.apres": "→ %lld",

@@ -101,8 +101,10 @@ struct SuiviFM: Equatable, Sendable {
 
     /**
      * Lecture complétée - Bornes de l'objet reconnu (ou jets max déjà lus) et lignes hors de la vue
+     *
+     * Ce que la séance retient d'une lecture : c'est à elle qu'une autre lecture se compare.
      */
-    private func completer(_ lecture: AtelierFM) -> AtelierFM {
+    func completer(_ lecture: AtelierFM) -> AtelierFM {
         //Bornes de chaque ligne lue : l'objet reconnu, sinon le max déjà lu
         var lignes = lecture.objet.lignes.map { ligne -> ObjetFM.Ligne in
             if let jet = objetConnu?.jet(ligne.effet) { return ObjetFM.Ligne(effet: ligne.effet, valeur: ligne.valeur, max: jet.max) }

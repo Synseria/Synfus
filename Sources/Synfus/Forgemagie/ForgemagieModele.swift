@@ -248,10 +248,21 @@ final class ForgemagieModele: ObservableObject {
         return ConseilFM.Etat(objet: atelier.objet, mins: atelier.mins, reliquat: atelier.reliquat ?? 0, niveau: suivi.objetConnu?.niveau)
     }
 
+    /**
+     * Cibles que le conseil voit - Sans celles des lignes de l'objet que la table n'a pas encore montrées
+     *
+     * Leur valeur n'est pas lue : elles ne sont ni à conseiller, ni des exos.
+     */
+    var ciblesLues: [Int: Int] {
+        //Cibles hors des jets jamais lus
+        let jamaisVus = Set(suivi.jetsJamaisVus.map(\.effet))
+        return cibles.filter { !jamaisVus.contains($0.key) }
+    }
+
     /// Les runes conseillées sur la dernière lecture retenue, la meilleure d'abord.
     func propositions(nombre: Int) -> [ConseilFM.Proposition] {
         guard let catalogue, let etat = etatConseil else { return [] }
-        return ConseilFM.propositions(etat, cibles: cibles, catalogue: catalogue, nombre: nombre)
+        return ConseilFM.propositions(etat, cibles: ciblesLues, catalogue: catalogue, nombre: nombre)
     }
 
     /**
@@ -259,7 +270,7 @@ final class ForgemagieModele: ObservableObject {
      */
     private func revoirDifficulte() {
         //Arrêt si rien n'a changé
-        let entrees = etatConseil.map { ($0, cibles) }
+        let entrees = etatConseil.map { ($0, ciblesLues) }
         guard entrees?.0 != entreesDifficulte?.0 || entrees?.1 != entreesDifficulte?.1 else { return }
         entreesDifficulte = entrees
         estimation?.cancel()
@@ -384,7 +395,7 @@ final class ForgemagieModele: ObservableObject {
         if signature == empreinte {
             if let derniere = derniereLecture, derniere.perso == devant {
                 appliquer(derniere.atelier, perso: devant, catalogue: catalogue, sure: true)
-                suivreClic(derniere.atelier, sure: true)
+                suivreClic(suivis[devant]?.completer(derniere.atelier), sure: true)
             }
             return absent ? Self.intervalleAbsent : Self.intervalle
         }
@@ -417,10 +428,11 @@ final class ForgemagieModele: ObservableObject {
         region = Self.autour(atelier.cadreTable)
         derniereLecture = (devant, atelier)
 
-        //Retenue d'emblée si plausible pour le clic en attente
-        let sure = clic?.plausible(atelier, catalogue: catalogue) ?? false
+        //Retenue d'emblée si plausible pour le clic en attente, comparée complétée comme l'atelier d'avant
+        let complete = (suivis[devant] ?? SuiviFM()).completer(atelier)
+        let sure = clic?.plausible(complete, catalogue: catalogue) ?? false
         appliquer(atelier, perso: devant, catalogue: catalogue, sure: sure)
-        suivreClic(atelier, sure: sure)
+        suivreClic(suivis[devant]?.completer(atelier) ?? complete, sure: sure)
         return Self.intervalle
     }
 
