@@ -15,9 +15,9 @@ struct ObjetFM: Equatable, Sendable {
 
     var lignes: [Ligne]
 
-    /// La somme over + exo d'une ligne ne dépasse pas ce poids (101 Force,
-    /// 505 Vitalité, 1 PA), sauf jet naturel déjà au-dessus.
-    static let plafondOverExo = 101.0
+    /// Le plafond des dépassements : par ligne (101 Force, 505 Vitalité, 1 PA au-delà
+    /// de 0), et la somme over + exo de tout l'objet (`ProbabilitesFM.plafond`).
+    static let plafondOverExo = ProbabilitesFM.plafond
 
     func ligne(_ effet: Int) -> Ligne? { lignes.first { $0.effet == effet } }
 
@@ -46,15 +46,39 @@ struct ObjetFM: Equatable, Sendable {
         catalogue.effets[ligne.effet].flatMap { Self.poidsOverExo(valeur: ligne.valeur, max: ligne.max, exo: ligne.exo, poids: $0.poids) }
     }
 
-    /// La rune ferait-elle passer la ligne au-delà du plafond over + exo ?
+    /**
+     * Poids des dépassements de tout l'objet - Overs et exos, `nil` ignorés
+     */
+    func poidsOverExoTotal(_ catalogue: CatalogueFM) -> Double {
+        //Somme des dépassements connus
+        lignes.reduce(0) { $0 + (poidsOverExo($1, catalogue) ?? 0) }
+    }
+
+    /**
+     * Rune qui passerait un plafond - Celui de sa ligne, ou celui de tout l'objet
+     *
+     * Ligne : sa valeur ne dépasse pas son jet max ni 101 de poids (une exo n'a
+     * pas de jet max). Objet : la somme des overs et exos ne dépasse pas 101.
+     * Une rune qui n'aggrave rien (ligne déjà au-delà, en malus) passe.
+     */
     func depasseraitPlafond(_ rune: CatalogueFM.Rune, _ catalogue: CatalogueFM) -> Bool {
+        //Poids d'un point de la ligne
         guard let poids = catalogue.effets[rune.effet]?.poids else { return false }
+
+        //Ligne après la rune : une ligne absente devient une exo
         let ligne = ligne(rune.effet)
-        // Une rune sur une ligne absente l'ajoute : une exo.
+        let avant = ligne?.valeur ?? 0
+        let apres = avant + rune.puissance
         let exo = ligne?.exo ?? true
-        guard let avant = Self.poidsOverExo(valeur: ligne?.valeur ?? 0, max: ligne?.max, exo: exo, poids: poids),
-              let apres = Self.poidsOverExo(valeur: (ligne?.valeur ?? 0) + rune.puissance, max: ligne?.max, exo: exo, poids: poids)
+
+        //Plafond de la ligne
+        if let plafond = ProbabilitesFM.plafondLigne(max: exo ? 0 : ligne?.max, poids: poids), apres > plafond, apres > avant { return true }
+
+        //Plafond de l'objet : ses dépassements, la ligne remplacée par sa valeur après la rune
+        guard let depassementAvant = Self.poidsOverExo(valeur: avant, max: ligne?.max, exo: exo, poids: poids),
+              let depassementApres = Self.poidsOverExo(valeur: apres, max: ligne?.max, exo: exo, poids: poids)
         else { return false }
-        return apres > Self.plafondOverExo && apres > avant
+        let total = poidsOverExoTotal(catalogue) - depassementAvant + depassementApres
+        return depassementApres > depassementAvant && total > Self.plafondOverExo + 1e-9
     }
 }

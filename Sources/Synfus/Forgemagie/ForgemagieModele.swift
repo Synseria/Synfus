@@ -28,6 +28,8 @@ final class ForgemagieModele: ObservableObject {
     @Published private(set) var cibles: [Int: Int] = [:]
     /// Un clic dans l'atelier attend sa lecture sûre : le conseil d'avant ne vaut plus.
     @Published private(set) var enLecture = false
+    /** Difficulté d'atteindre les cibles depuis la dernière lecture retenue **/
+    @Published private(set) var difficulte: DifficulteFM?
 
     var suivi: SuiviFM { perso.flatMap { suivis[$0] } ?? SuiviFM() }
 
@@ -63,6 +65,9 @@ final class ForgemagieModele: ObservableObject {
     private var echecReconnaissance = Date.distantPast
     /** Après un échec réseau, la requête suivante attend **/
     private static let delaiReconnaissance: TimeInterval = 10
+    /** Estimation de la difficulté en cours, et ses entrées **/
+    private var estimation: Task<Void, Never>?
+    private var entreesDifficulte: (ConseilFM.Etat, [Int: Int])?
     // Paresseux : la vue observe `shared`, qui ne doit pas se construire pendant sa propre initialisation.
     private lazy var calque = CalqueSurJeu(CalqueForgemagie())
 
@@ -106,6 +111,9 @@ final class ForgemagieModele: ObservableObject {
         absent = false
         reconnaissance?.cancel()
         reconnaissance = nil
+        estimation?.cancel()
+        entreesDifficulte = nil
+        difficulte = nil
     }
 
     // MARK: - Cible
@@ -142,6 +150,7 @@ final class ForgemagieModele: ObservableObject {
 
         //Cibles en place, et sur l'objet épinglé
         cibles = nouvelles
+        revoirDifficulte()
         if let id = suivi.objetConnu?.id {
             let prefs = Preferences.shared
             let liste = ObjetFMEpingle.cibles(nouvelles, de: id, dans: prefs.objetsFM)
@@ -234,14 +243,47 @@ final class ForgemagieModele: ObservableObject {
         //Cibles de l'objet épinglé, pour le perso devant
         if devant == perso, let epingle = Preferences.shared.objetsFM.first(where: { $0.objet.id == objet.id }) {
             cibles = epingle.cibles
+            revoirDifficulte()
         }
     }
 
-    /// Les runes conseillées sur la dernière lecture sûre, la meilleure d'abord.
+    /** L'objet lu tel que le conseil le voit ; `nil` sans lecture retenue **/
+    var etatConseil: ConseilFM.Etat? {
+        //Dernière lecture retenue, niveau de l'objet reconnu
+        guard let atelier = suivi.atelier else { return nil }
+        return ConseilFM.Etat(objet: atelier.objet, mins: atelier.mins, reliquat: atelier.reliquat ?? 0, niveau: suivi.objetConnu?.niveau)
+    }
+
+    /// Les runes conseillées sur la dernière lecture retenue, la meilleure d'abord.
     func propositions(nombre: Int) -> [ConseilFM.Proposition] {
-        guard let catalogue, let atelier = suivi.atelier else { return [] }
-        return ConseilFM.propositions(objet: atelier.objet, cible: cible, reliquat: atelier.reliquat,
-                                      catalogue: catalogue, nombre: nombre)
+        guard let catalogue, let etat = etatConseil else { return [] }
+        return ConseilFM.propositions(etat, cibles: cibles, catalogue: catalogue, nombre: nombre)
+    }
+
+    /**
+     * Difficulté revue - Estimée hors du fil principal quand l'objet lu ou les cibles changent
+     */
+    private func revoirDifficulte() {
+        //Arrêt si rien n'a changé
+        let entrees = etatConseil.map { ($0, cibles) }
+        guard entrees?.0 != entreesDifficulte?.0 || entrees?.1 != entreesDifficulte?.1 else { return }
+        entreesDifficulte = entrees
+        estimation?.cancel()
+
+        //Sans lecture ni catalogue : pas de difficulté
+        guard let catalogue, let (etat, cibles) = entrees else {
+            difficulte = nil
+            return
+        }
+
+        //Simulation détachée, publiée si les entrées sont toujours celles-là
+        estimation = Task { [weak self] in
+            let resultat = await Task.detached(priority: .utility) {
+                DifficulteFM.estimer(etat, cibles: cibles, catalogue: catalogue)
+            }.value
+            guard let self, !Task.isCancelled, self.entreesDifficulte?.0 == etat, self.entreesDifficulte?.1 == cibles else { return }
+            self.difficulte = resultat
+        }
     }
 
     // MARK: - Clic et calque
@@ -403,6 +445,7 @@ final class ForgemagieModele: ObservableObject {
 
         //Objet à reconnaître
         reconnaitre(perso: devant, catalogue: catalogue)
+        revoirDifficulte()
     }
 
     /// Les cadres des textes d'une région, ramenés au contenu entier.
