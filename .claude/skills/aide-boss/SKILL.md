@@ -49,12 +49,14 @@ Synfus lit l'écran et affiche ; viser et lancer restent au joueur (CGU : aucun 
   un joint répond par deux pics ; demi-période vérifiée). Une grille qui coïncide avec celle en place
   (`GrilleIso.coincide` : l'origine retrouvée tombe sur une autre case) la laisse, pivots compris ;
   une autre la remplace et oublie les pivots ; non retrouvée, pas de pivot cherché. Le pivot : la
-  case dont le losange porte le liseré blanc et creux du perso actif (côtés du bas surtout, que le
-  perso masque moins ; intérieur et pourtour non blancs ; points bordés de rouge écartés — le liseré
-  de la case visée ; cases du plateau seulement, `grilleLocale` ; nette avance sur la suivante),
-  suivi par `SuiviPivot` (pur) : retenue à la seconde lecture identique ; vue ailleurs une seule fois,
-  l'ancien pivot s'oublie (le perso a bougé : rien plutôt que faux) ; sort préparé (il masque le
-  liseré), la dernière case vue devient le pivot. Le centre de la portée bleue ne donne pas le
+  case dont le losange porte le liseré blanc et creux du perso actif, tracé sort préparé ou non (côtés
+  du bas surtout, que le perso masque moins ; intérieur et pourtour non blancs ; cases du plateau
+  seulement, `grilleLocale` ; nette avance sur la suivante). **La case visée par un sort porte le
+  même liseré** : écartée quand elle est rouge ou bordée de rouge (sort de zone), et toujours quand
+  le pointeur est passé dessus — `casesSousLeTrajet`, du relevé précédent à la fin de la capture ;
+  sans cela le pivot suit la souris. Suivi par `SuiviPivot` (pur) : une case vue deux relevés de
+  suite devient le pivot ; vue une seule fois, elle ne change rien (ni déplacement ni oubli : un
+  liseré d'un instant ne fait pas sauter le pivot) ; la case vue s'oublie à chaque tour. Le centre de la portée bleue ne donne pas le
   lanceur : une grande portée couvre la carte, son centre de symétrie est celui de la carte (essayé
   sur trois captures).
 - **Portée** (`PorteeSort`) : le jeu teinte de bleu les cases à portée, foncé avec ligne de vue,

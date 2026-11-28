@@ -210,10 +210,13 @@ enum PlateauCombat {
 
     /// La case dont le losange porte le contour blanc et creux du perso actif,
     /// en cases de la grille (`centre` = case 0, 0) ; `nil` si aucune ne le
-    /// porte assez nettement. La case visée porte aussi un liseré blanc, mais
-    /// son intérieur est rouge : écartée.
-    static func caseActive(_ image: ImageRVB, grille: Grille) -> (x: Int, y: Int)? {
+    /// porte assez nettement. La case visée par un sort porte le même liseré :
+    /// écartée quand elle est rouge ou bordée de rouge (sort de zone), et
+    /// toujours quand le pointeur est passé dessus (`pointeur`, ses positions
+    /// successives en pixels de l'image, la plus ancienne d'abord).
+    static func caseActive(_ image: ImageRVB, grille: Grille, pointeur: [CGPoint] = []) -> (x: Int, y: Int)? {
         let a = CGFloat(grille.a)
+        let visees = casesSousLeTrajet(pointeur, grille: grille)
         // Les cases dont le centre tombe dans l'image.
         let coins = [CGPoint(x: 0, y: 0), CGPoint(x: image.width, y: 0), CGPoint(x: 0, y: image.height),
                      CGPoint(x: image.width, y: image.height)].map { GrilleIso.caseSous($0, a: a, centre: grille.centre) }
@@ -223,7 +226,8 @@ enum PlateauCombat {
         for cx in xs.min()!...xs.max()! {
             for cy in ys.min()!...ys.max()! {
                 let c = GrilleIso.projeter(cx, cy, a: a, centre: grille.centre)
-                guard c.x > a, c.y > a / 2, c.x < CGFloat(image.width) - a, c.y < CGFloat(image.height) - a / 2 else { continue }
+                guard c.x > a, c.y > a / 2, c.x < CGFloat(image.width) - a, c.y < CGFloat(image.height) - a / 2,
+                      !visees.contains(GrilleIso.Case(cx, cy)) else { continue }
                 let score = contourBlanc(image, centre: c, a: a)
                 guard score >= seuilContour, !interieurRouge(image, centre: c, a: a),
                       grilleLocale(image, grille: grille, autour: c) >= seuilGrilleLocale else { continue }
@@ -238,6 +242,33 @@ enum PlateauCombat {
         // Deux cases presque aussi blanches : rien de sûr.
         guard let meilleure, meilleure.score >= avanceMin * deuxieme else { return nil }
         return meilleure.position
+    }
+
+    /**
+     * Cases parcourues par le pointeur - Ses positions successives (pixels de l'image), reliées
+     *
+     * Le jeu trace la case visée à l'image où il la dessine, entre deux
+     * relevés du pointeur : toutes les cases du trajet sont écartées, pas
+     * seulement la dernière.
+     */
+    static func casesSousLeTrajet(_ points: [CGPoint], grille: Grille) -> Set<GrilleIso.Case> {
+        //Un point tous les quarts de demi-largeur le long de chaque segment
+        let a = CGFloat(grille.a)
+        var cases: Set<GrilleIso.Case> = []
+        for (rang, point) in points.enumerated() {
+            //Segment depuis la position précédente, le premier point seul
+            let depart = rang > 0 ? points[rang - 1] : point
+            let pas = max(1, Int((hypot(point.x - depart.x, point.y - depart.y) / (a / 4)).rounded(.up)))
+            for k in 0...pas {
+                let f = CGFloat(k) / CGFloat(pas)
+                let (x, y) = GrilleIso.caseSous(CGPoint(x: depart.x + (point.x - depart.x) * f, y: depart.y + (point.y - depart.y) * f),
+                                                a: a, centre: grille.centre)
+                cases.insert(GrilleIso.Case(x, y))
+            }
+        }
+
+        //Retour des cases parcourues
+        return cases
     }
 
     /// Ce que le contour d'une case a de blanc : la part sur tout le losange et

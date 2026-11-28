@@ -52,6 +52,8 @@ final class ViseePanel: ObservableObject {
     /** Case cernée du perso suivi, et le perso **/
     private var pivotVu = SuiviPivot()
     private var persoPivot: String?
+    /** Pointeur au relevé précédent, en fraction du contenu : la case visée par un sort a pu être tracée depuis **/
+    private var pointeurPrecedent: CGPoint?
 
     private static let intervalleVeille: TimeInterval = 0.5
     private static let intervalleSuivi: TimeInterval = 1.0 / 30
@@ -177,6 +179,9 @@ final class ViseePanel: ObservableObject {
         //Arrêt si la boucle tourne déjà
         guard releves == nil else { return }
 
+        //Pointeur d'une boucle passée : sans rapport avec la case visée de celle-ci
+        pointeurPrecedent = nil
+
         //Relevés enchaînés jusqu'à la fin du tour ou de la visée
         releves = Task { [weak self] in
             //Relevé du perso devant, puis pause
@@ -207,9 +212,10 @@ final class ViseePanel: ObservableObject {
      * Relevé du plateau - Grille, portée du sort préparé et case du perso
      *
      * La grille est retrouvée au premier relevé du tour (la carte change d'un
-     * combat à l'autre), la portée lue à chaque relevé ; sans sort, la case
-     * cernée de blanc par le jeu suit le perso (`SuiviPivot`). Le raccourci
-     * « Marquer ma case » reste le recours.
+     * combat à l'autre), la portée lue à chaque relevé ; la case cernée de
+     * blanc par le jeu suit le perso (`SuiviPivot`), hors des cases que le
+     * pointeur a survolées depuis le relevé précédent : la case visée par un
+     * sort porte le même liseré. Le raccourci « Marquer ma case » reste le recours.
      */
     private func relever(_ perso: String) async {
         //Grille à recaler à chaque nouveau tour, ou pour un autre perso
@@ -217,14 +223,26 @@ final class ViseePanel: ObservableObject {
         let recaler = tourCale.map { $0.perso != perso || $0.tour != tour } ?? true
         let connue = grille
 
-        //Capture et lecture hors du fil principal, chronométrées
+        //Pointeur avant la capture, depuis le relevé précédent
+        let avant = cible?.pointeur()
+        let precedent = pointeurPrecedent
+
+        //Capture, pointeur après elle, puis lecture hors du fil principal, chronométrées
         let debut = Date()
         guard let capture = await LecteurEcran.shared.imageDevant(region: .entiere) else { return }
         let capturee = Date()
-        let lu = await Task.detached(priority: .userInitiated) { Self.lirePlateau(capture, recaler: recaler, connue: connue) }.value
+        let apres = cible?.pointeur()
+        pointeurPrecedent = apres
+        let trajet = [precedent, avant, apres].compactMap(\.self)
+        let lu = await Task.detached(priority: .userInitiated) {
+            Self.lirePlateau(capture, recaler: recaler, connue: connue, pointeur: trajet)
+        }.value
         let taille = CGSize(width: capture.width, height: capture.height)
         DiagnosticVisee.shared.releve(perso: perso, tour: tour, capture: capturee.timeIntervalSince(debut),
                                       calcul: Date().timeIntervalSince(capturee), contour: lu.pivot != nil)
+
+        //Nouveau tour : la case vue au tour d'avant ne confirme plus rien
+        if recaler { pivotVu.oublier() }
 
         //Grille retrouvée : gardée si elle coïncide avec celle en place, pivots compris
         if let trouvee = lu.trouvee {
@@ -256,17 +274,10 @@ final class ViseePanel: ObservableObject {
             persoPivot = perso
         }
         let contour = lu.pivot.map { grille.caseSous(fraction: $0, contenu: cible.contenu.size) }
-        switch pivotVu.lu(contour: contour, sortPrepare: portee.sortPrepare, pivot: AideBoss.shared.visee.lanceur(perso)) {
-        case .marquer(let position):
-            //Pivot confirmé, ou repris de la dernière case vue
+        if let position = pivotVu.lu(contour: contour, pivot: AideBoss.shared.visee.lanceur(perso)) {
+            //Case confirmée : le pivot y va
             AideBoss.shared.marquer(position, perso: perso)
             DiagnosticVisee.shared.pivotTrouve()
-        case .oublier:
-            //Le perso a bougé : l'ancien pivot ne se dessine plus
-            AideBoss.shared.oublierPivot(perso)
-        case .rien:
-            //Pivot inchangé
-            break
         }
 
         //Dessin revu sans attendre la veille
@@ -275,8 +286,9 @@ final class ViseePanel: ObservableObject {
 
     /// Hors du fil principal : la grille retrouvée (si `recaler`), puis sur la
     /// grille employée — la connue si la retrouvée coïncide, celle des cases
-    /// gardées — les cases mesurées et le centre de la case active.
-    nonisolated private static func lirePlateau(_ capture: CGImage, recaler: Bool, connue: GrilleIso?) -> Lecture {
+    /// gardées — les cases mesurées et le centre de la case active, hors des
+    /// cases du trajet du `pointeur` (fractions du contenu).
+    nonisolated private static func lirePlateau(_ capture: CGImage, recaler: Bool, connue: GrilleIso?, pointeur: [CGPoint]) -> Lecture {
         guard let image = ImageRVB(cgImage: capture) else { return Lecture() }
         let w = CGFloat(image.width), h = CGFloat(image.height)
         var lu = Lecture()
@@ -293,7 +305,8 @@ final class ViseePanel: ObservableObject {
         let enPixels = PlateauCombat.Grille(a: grille.demiLargeur * Double(h),
                                             centre: CGPoint(x: grille.origine.x * w, y: grille.origine.y * h))
         lu.signatures = PorteeSort.mesurer(image, grille: enPixels)
-        if let (x, y) = PlateauCombat.caseActive(image, grille: enPixels) {
+        let trajet = pointeur.map { CGPoint(x: $0.x * w, y: $0.y * h) }
+        if let (x, y) = PlateauCombat.caseActive(image, grille: enPixels, pointeur: trajet) {
             let p = GrilleIso.projeter(x, y, a: CGFloat(enPixels.a), centre: enPixels.centre)
             lu.pivot = CGPoint(x: p.x / w, y: p.y / h)
         }
