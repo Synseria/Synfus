@@ -110,6 +110,7 @@ struct ForgemagieVue: View {
     @ObservedObject private var panneau = ForgemagiePanel.shared
     @ObservedObject private var previews = WindowPreviewService.shared
     @Environment(\.largeurPanneau) private var largeurPanneau
+    // periphery:ignore - observé : le pliage du panneau (`PanneauxJeu.plie`)
     @ObservedObject private var prefs = Preferences.shared
 
     var body: some View {
@@ -376,7 +377,7 @@ struct SeanceForgemagie: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .infobulleSurvol(proposition.map { Self.raisons($0, catalogue: catalogue) })
+        .infobulleSurvol(proposition.map { Self.raisons($0) })
     }
 
     static func libelle(_ issue: FusionFM.Issue) -> String {
@@ -406,7 +407,7 @@ struct SeanceForgemagie: View {
     /**
      * Raisons d'une proposition - Ses chances, puis une raison par ligne
      */
-    static func raisons(_ proposition: ConseilFM.Proposition, catalogue: CatalogueFM) -> String {
+    static func raisons(_ proposition: ConseilFM.Proposition) -> String {
         //Chances de la rune
         let issues = proposition.issues
         let chances = L("forgemagie.issues", Int((issues.critique * 100).rounded()), Int((issues.neutre * 100).rounded()),

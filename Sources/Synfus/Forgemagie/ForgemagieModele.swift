@@ -121,12 +121,6 @@ final class ForgemagieModele: ObservableObject {
     /// La cible d'une ligne : celle choisie, sinon son jet max, sinon sa valeur (une exo).
     func cible(_ ligne: ObjetFM.Ligne) -> Int { cibles[ligne.effet] ?? ligne.max ?? ligne.valeur }
 
-    /// Un cran de cible : la puissance de la plus petite rune de l'effet (5 en Vitalité, 10 en Initiative).
-    func changerCible(_ ligne: ObjetFM.Ligne, de sens: Int) {
-        let pas = catalogue?.runes[ligne.effet]?.first?.puissance ?? 1
-        fixerCible(ligne, a: cible(ligne) + sens * pas)
-    }
-
     /**
      * Cible d'une ligne fixée - Le jet max n'est pas retenu comme choix
      */

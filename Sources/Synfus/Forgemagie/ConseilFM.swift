@@ -83,7 +83,6 @@ enum ConseilFM {
         }.map(\.effet))
 
         //Meilleure rune de chaque ligne sous sa cible
-        let depassementsTotal = objet.poidsOverExoTotal(catalogue)
         var meilleures: [(groupe: Int, proposition: Proposition)] = []
         for ligne in lignes {
             let manque = cible(ligne) - ligne.valeur
@@ -91,9 +90,8 @@ enum ConseilFM {
             let propres = runes.compactMap { rune -> (Int, Proposition)? in
                 //Rune qui passerait un plafond : écartée
                 guard !objet.depasseraitPlafond(rune, catalogue) else { return nil }
-                let autres = depassementsTotal - (objet.poidsOverExo(ligne, catalogue) ?? 0)
                 return proposition(rune, ligne: ligne, manque: manque, poids: effet.poids, etat: etat, catalogue: catalogue,
-                                   autresDepassements: autres, ordinairesAFaire: ordinairesAFaire.subtracting([ligne.effet]))
+                                   ordinairesAFaire: ordinairesAFaire.subtracting([ligne.effet]))
             }
             if let meilleure = propres.min(by: { Self.avant($0, $1) }) { meilleures.append((meilleure.0, meilleure.1)) }
         }
@@ -119,14 +117,15 @@ enum ConseilFM {
      * Groupes : 0 malus, 1 ordinaire, 2 over ou exo alors que des lignes ordinaires restent à faire.
      */
     private static func proposition(_ rune: CatalogueFM.Rune, ligne: ObjetFM.Ligne, manque: Int, poids: Double, etat: Etat,
-                                    catalogue: CatalogueFM, autresDepassements: Double, ordinairesAFaire: Set<Int>) -> (Int, Proposition) {
+                                    catalogue: CatalogueFM, ordinairesAFaire: Set<Int>) -> (Int, Proposition) {
         //Chances et valeur après un succès
         let issues = ProbabilitesFM.issues(rune, objet: etat.objet, min: etat.mins[ligne.effet], niveau: etat.niveau, catalogue: catalogue)
         let apres = ligne.valeur + rune.puissance
         let utile = Swift.min(rune.puissance, manque)
         let depasse = Swift.max(0, rune.puissance - manque)
 
-        //Perte d'un neutre ou d'un échec : la moitié sur un malus, payée par le reliquat si rien n'est exposé
+        //Perte d'un neutre ou d'un échec : la moitié sur un malus, payée par le reliquat si aucun over ni exo d'une autre ligne n'est exposé
+        let autresDepassements = etat.objet.poidsOverExoTotal(catalogue) - (etat.objet.poidsOverExo(ligne, catalogue) ?? 0)
         let malus = ligne.valeur < 0
         let perte = rune.poids * (malus ? 0.5 : 1)
         let perteNette = autresDepassements > 0 ? perte : Swift.max(0, perte - etat.reliquat)
@@ -147,7 +146,7 @@ enum ConseilFM {
         if exo { raisons.append(ProbabilitesFM.exosLourdes.contains(rune.effet) ? .exoLourde : .exo) }
         if over { raisons.append(.over) }
         if !exo, ligne.valeur > 14 * rune.puissance { raisons.append(.runeLegere) }
-        if !exo, !over, let max = ligne.max, Self.franchit80(avant: ligne.valeur, apres: apres, min: etat.mins[ligne.effet], max: max) {
+        if !exo, !over, let max = ligne.max, Self.franchit80(apres: apres, min: etat.mins[ligne.effet], max: max) {
             raisons.append(.seuil80)
         }
         if perte > 0, perteNette == 0 { raisons.append(.reliquatCouvre) }
@@ -162,7 +161,7 @@ enum ConseilFM {
     /**
      * Rune qui arrive au-delà de 80 % du jet - Entre min et max quand le min est connu
      */
-    static func franchit80(avant: Int, apres: Int, min: Int?, max: Int) -> Bool {
+    static func franchit80(apres: Int, min: Int?, max: Int) -> Bool {
         //Position après la rune, entre min et max, sinon sur le max
         let bas = min ?? 0
         guard max > bas else { return false }
