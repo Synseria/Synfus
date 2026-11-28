@@ -14,6 +14,10 @@ struct CatalogueFM: Equatable, Sendable {
         /// La valeur est un pourcentage (« 5% Résistance Terre ») : un autre effet
         /// que la résistance fixe du même nom.
         let pourcent: Bool
+        /** Caractéristique du jeu (son icône, la recherche d'un objet) ; `nil` dans un catalogue d'avant **/
+        var caracteristique: Int? = nil
+        /** Effet opposé : le malus, tel que les objets l'écrivent **/
+        var oppose: Int? = nil
     }
 
     /// Le rang d'une rune : trois d'un rang se fusionnent en une du suivant.
@@ -36,14 +40,25 @@ struct CatalogueFM: Equatable, Sendable {
     let effets: [Int: Effet]
     /// Par effet, ses runes du plus léger au plus lourd.
     let runes: [Int: [Rune]]
+    /** Icône de chaque caractéristique, son nom de fichier chez DofusDB (« tx_vitality ») **/
+    let icones: [Int: String]
 
     // MARK: - Réponses de DofusDB
 
     struct EffetDofusDB: Codable, Sendable {
-        static let champs = ["id", "effectPowerRate", "description"]
+        static let champs = ["id", "effectPowerRate", "description", "characteristic", "oppositeId"]
         let id: Int
         let effectPowerRate: Double?
         let description: [String: String]?
+        var characteristic: Int? = nil
+        var oppositeId: Int? = nil
+    }
+
+    /** Caractéristique du jeu et le nom de son icône **/
+    struct CaracteristiqueDofusDB: Codable, Sendable {
+        static let champs = ["id", "asset"]
+        let id: Int
+        let asset: String?
     }
 
     struct ObjetDofusDB: Codable, Sendable {
@@ -57,7 +72,8 @@ struct CatalogueFM: Equatable, Sendable {
     /// valeur négative de l'effet positif : l'effet opposé ne sert pas. Une rune sans effet (signature),
     /// à puissance nulle (chasse) ou dont l'effet n'a pas de poids n'en fait pas
     /// partie. Le rang suit la puissance : la plus faible d'un effet est simple.
-    init(effets reponseEffets: [EffetDofusDB], runes reponseRunes: [ObjetDofusDB], langue: String = "fr") {
+    init(effets reponseEffets: [EffetDofusDB], runes reponseRunes: [ObjetDofusDB],
+         caracteristiques: [CaracteristiqueDofusDB] = [], langue: String = "fr") {
         var effets: [Int: Effet] = [:]
         for effet in reponseEffets {
             guard let poids = effet.effectPowerRate, poids > 0 else { continue }
@@ -65,7 +81,8 @@ struct CatalogueFM: Equatable, Sendable {
             // `effectPowerRate` est un flottant simple (0,2 lu 0,20000000298) : au
             // millième, 505 Vitalité pèsent 101 tout rond, le plafond.
             effets[effet.id] = Effet(id: effet.id, poids: (poids * 1000).rounded() / 1000, nom: Self.nom(gabarit: gabarit),
-                                     pourcent: gabarit.contains("#2%"))
+                                     pourcent: gabarit.contains("#2%"), caracteristique: effet.characteristic,
+                                     oppose: effet.oppositeId)
         }
         var parEffet: [Int: [Int: String]] = [:]
         for objet in reponseRunes {
@@ -83,6 +100,30 @@ struct CatalogueFM: Equatable, Sendable {
         }
         self.effets = effets
         self.runes = runes
+        icones = Dictionary(caracteristiques.compactMap { c in c.asset.map { (c.id, $0) } }, uniquingKeysWith: { premier, _ in premier })
+    }
+
+    /**
+     * Effet d'une ligne d'objet tel que DofusDB l'écrit - L'effet du catalogue et son signe
+     *
+     * Un malus est écrit par l'effet opposé (153 « −Vitalité ») : il se lit
+     * comme une valeur négative de l'effet positif.
+     */
+    func effet(deLObjet id: Int) -> (effet: Int, signe: Int)? {
+        //Effet du catalogue lui-même
+        if effets[id] != nil { return (id, 1) }
+
+        //Malus : l'effet dont c'est l'opposé
+        return effets.values.first { $0.oppose == id }.map { ($0.id, -1) }
+    }
+
+    /**
+     * Icône de la caractéristique d'un effet - `nil` sans caractéristique connue
+     */
+    func icone(_ effet: Int) -> URL? {
+        //Caractéristique de l'effet et son fichier
+        guard let caracteristique = effets[effet]?.caracteristique, let asset = icones[caracteristique] else { return nil }
+        return DofusDB.iconeCaracteristique(asset)
     }
 
     /// « #1{{~1~2 à }}#2 Dommage{{~ps}}{{~zs}} Terre » → « Dommages Terre » :

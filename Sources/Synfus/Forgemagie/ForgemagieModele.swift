@@ -57,6 +57,12 @@ final class ForgemagieModele: ObservableObject {
     private var clic: SuiviFM.AttenteClic?
     /** Fin du dernier OCR **/
     private var dernierOCR = Date.distantPast
+    /** Reconnaissance de l'objet en cours, candidats de chaque requête faite, et le dernier échec réseau **/
+    private var reconnaissance: Task<Void, Never>?
+    private var candidats: [String: [ObjetConnu]] = [:]
+    private var echecReconnaissance = Date.distantPast
+    /** Après un échec réseau, la requête suivante attend **/
+    private static let delaiReconnaissance: TimeInterval = 10
     // Paresseux : la vue observe `shared`, qui ne doit pas se construire pendant sa propre initialisation.
     private lazy var calque = CalqueSurJeu(CalqueForgemagie())
 
@@ -98,6 +104,8 @@ final class ForgemagieModele: ObservableObject {
         derniereLecture = nil
         cibles = [:]
         absent = false
+        reconnaissance?.cancel()
+        reconnaissance = nil
     }
 
     // MARK: - Cible
@@ -108,12 +116,126 @@ final class ForgemagieModele: ObservableObject {
     /// Un cran de cible : la puissance de la plus petite rune de l'effet (5 en Vitalité, 10 en Initiative).
     func changerCible(_ ligne: ObjetFM.Ligne, de sens: Int) {
         let pas = catalogue?.runes[ligne.effet]?.first?.puissance ?? 1
-        let nouvelle = max(0, cible(ligne) + sens * pas)
-        cibles[ligne.effet] = nouvelle == (ligne.max ?? ligne.valeur) ? nil : nouvelle
+        fixerCible(ligne, a: cible(ligne) + sens * pas)
+    }
+
+    /**
+     * Cible d'une ligne fixée - Le jet max n'est pas retenu comme choix
+     */
+    func fixerCible(_ ligne: ObjetFM.Ligne, a valeur: Int) {
+        //Cible bornée à zéro, oubliée au jet max
+        let nouvelle = max(0, valeur)
+        var nouvelles = cibles
+        nouvelles[ligne.effet] = nouvelle == (ligne.max ?? ligne.valeur) ? nil : nouvelle
+        changerCibles(nouvelles)
     }
 
     /// Le jet parfait : chaque ligne vise son jet max.
-    func jetParfait() { cibles = [:] }
+    func jetParfait() { changerCibles([:]) }
+
+    /**
+     * Cibles changées - Gardées avec l'objet s'il est épinglé
+     */
+    private func changerCibles(_ nouvelles: [Int: Int]) {
+        //Arrêt si rien ne change
+        guard nouvelles != cibles else { return }
+
+        //Cibles en place, et sur l'objet épinglé
+        cibles = nouvelles
+        if let id = suivi.objetConnu?.id {
+            let prefs = Preferences.shared
+            let liste = ObjetFMEpingle.cibles(nouvelles, de: id, dans: prefs.objetsFM)
+            if liste != prefs.objetsFM { prefs.objetsFM = liste }
+        }
+    }
+
+    // MARK: - Objet
+
+    /** Objet reconnu sur l'atelier du perso devant **/
+    var objetConnu: ObjetConnu? { suivi.objetConnu }
+
+    /** L'objet reconnu est épinglé **/
+    var epingle: Bool { objetConnu.map { objet in Preferences.shared.objetsFM.contains { $0.objet.id == objet.id } } ?? false }
+
+    /**
+     * Gestion du bouton d'épingle - L'objet reconnu épinglé avec ses cibles, ou désépinglé
+     */
+    func basculerEpingle() {
+        //Arrêt sans objet reconnu
+        guard let objet = objetConnu else { return }
+
+        //Bascule dans la liste des préférences
+        let prefs = Preferences.shared
+        prefs.objetsFM = ObjetFMEpingle.basculer(objet, cibles: cibles, dans: prefs.objetsFM)
+    }
+
+    /**
+     * Gestion du bouton « Nouvel objet » - La séance du perso repart de zéro, l'atelier se relit
+     */
+    func nouvelObjet() {
+        //Arrêt sans perso suivi
+        guard let perso else { return }
+
+        //Séance remise à zéro, cibles oubliées, relecture complète
+        var suivi = suivis[perso] ?? SuiviFM()
+        suivi.nouvelObjet()
+        suivis[perso] = suivi
+        cibles = [:]
+        derniereLecture = nil
+        empreinte = nil
+        region = nil
+        boucler(apres: .zero)
+    }
+
+    /**
+     * Reconnaissance de l'objet sur l'atelier - Parmi les candidats déjà connus, sinon par DofusDB
+     */
+    private func reconnaitre(perso devant: String, catalogue: CatalogueFM) {
+        //Arrêt si l'objet est reconnu ou une recherche en cours
+        guard let atelier = suivis[devant]?.atelier, suivis[devant]?.objetConnu == nil, reconnaissance == nil else { return }
+
+        //Parmi les candidats de la requête de ces lignes, déjà rendus
+        let lues = atelier.lignesLues
+        guard let requete = ObjetsConnusDofusDB.requete(lues, catalogue: catalogue) else { return }
+        if let connus = candidats[requete.cle] {
+            if let objet = ObjetConnu.reconnaitre(lues, parmi: connus) { reconnu(objet, perso: devant) }
+            return
+        }
+
+        //Requête à DofusDB, espacée après un échec
+        guard Date().timeIntervalSince(echecReconnaissance) >= Self.delaiReconnaissance else { return }
+        reconnaissance = Task { [weak self] in
+            //Candidats rendus, ou échec noté
+            let trouves = try? await ObjetsConnusDofusDB.candidats(requete, catalogue: catalogue)
+            guard let self, !Task.isCancelled else { return }
+            self.reconnaissance = nil
+            guard let trouves else {
+                self.echecReconnaissance = Date()
+                return
+            }
+
+            //Objet reconnu sur la lecture du moment
+            self.candidats[requete.cle] = trouves
+            if let lues = self.suivis[devant]?.atelier?.lignesLues, let objet = ObjetConnu.reconnaitre(lues, parmi: trouves) {
+                self.reconnu(objet, perso: devant)
+            }
+        }
+    }
+
+    /**
+     * Objet reconnu pour un perso - Ses bornes dans la séance, ses cibles épinglées reprises
+     */
+    private func reconnu(_ objet: ObjetConnu, perso devant: String) {
+        //Séance complétée par l'objet
+        guard var suivi = suivis[devant], suivi.objetConnu == nil else { return }
+        suivi.reconnu(objet)
+        suivis[devant] = suivi
+
+        //Cibles de l'objet épinglé, pour le perso devant
+        if devant == perso, let epingle = Preferences.shared.objetsFM.first(where: { $0.objet.id == objet.id }) {
+            cibles = epingle.cibles
+        }
+    }
 
     /// Les runes conseillées sur la dernière lecture sûre, la meilleure d'abord.
     func propositions(nombre: Int) -> [ConseilFM.Proposition] {
@@ -185,8 +307,8 @@ final class ForgemagieModele: ObservableObject {
     private func chargerCatalogue() {
         guard catalogue == nil, telechargement == nil else { return }
         let gardees = CatalogueFMDofusDB.gardees()
-        if let gardees { catalogue = CatalogueFM(effets: gardees.effets, runes: gardees.runes) }
-        guard DofusDB.perimee(depuis: gardees?.date, maintenant: Date()),
+        if let gardees { catalogue = gardees.catalogue }
+        guard DofusDB.perimee(depuis: gardees?.date, maintenant: Date()) || gardees?.aCompleter == true,
               Date().timeIntervalSince(dernierEssai) >= Self.delaiNouvelEssai else { return }
         dernierEssai = Date()
         telechargement = Task {
@@ -194,7 +316,7 @@ final class ForgemagieModele: ObservableObject {
             do {
                 let neuves = try await CatalogueFMDofusDB.telecharger()
                 try? CatalogueFMDofusDB.garder(neuves)
-                catalogue = CatalogueFM(effets: neuves.effets, runes: neuves.runes)
+                catalogue = neuves.catalogue
                 catalogueIndisponible = false
             } catch {
                 catalogueIndisponible = catalogue == nil
@@ -278,6 +400,9 @@ final class ForgemagieModele: ObservableObject {
         suivi.lu(atelier, catalogue: catalogue, sure: sure)
         if suivi.objet != objet { cibles = [:] }
         if suivi != suivis[devant] { suivis[devant] = suivi }
+
+        //Objet à reconnaître
+        reconnaitre(perso: devant, catalogue: catalogue)
     }
 
     /// Les cadres des textes d'une région, ramenés au contenu entier.

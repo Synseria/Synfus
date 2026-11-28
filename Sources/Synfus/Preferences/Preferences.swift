@@ -249,6 +249,9 @@ final class Preferences: ObservableObject {
     /// identifiant de quête : « Tout copier » ne redonne que le reste.
     @Published var quetesRessourcesCochees: [String: [Int]] = [:] { didSet { save() } }
 
+    /// Les objets épinglés de la forgemagie et leurs cibles, le dernier épinglé en tête.
+    @Published var objetsFM: [ObjetFMEpingle] = [] { didSet { save() } }
+
     /// Les objectifs que le suivi du jeu montre faits se cochent à sa lecture.
     @Published var quetesCocherSuivi: Bool = true { didSet { save() } }
 
@@ -652,6 +655,7 @@ final class Preferences: ObservableObject {
         .facultatif("quetesDecoches", \.quetesDecoches),
         .facultatif("quetesCochesLues", \.quetesCochesLues),
         .facultatif("quetesRessourcesCochees", \.quetesRessourcesCochees),
+        .facultatif("objetsFM", \.objetsFM),
         .facultatif("zaapsVueCarte", \.vuesCartes),
         .boutonsMasques("boutonsMasques"),
     ]

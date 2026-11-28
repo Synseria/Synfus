@@ -12,6 +12,8 @@ struct AtelierFM: Equatable, Sendable {
     let objet: ObjetFM
     /// Les lignes dont le nom n'est d'aucun effet connu : gardées telles quelles.
     let inconnues: [String]
+    /** Jet min lu de chaque ligne naturelle : avec le max, il reconnaît l'objet **/
+    var mins: [Int: Int] = [:]
     /// « reliquat : N », le puits que le jeu affiche.
     let reliquat: Double?
     /// L'historique, de haut en bas : la plus récente entrée en bas.
@@ -22,6 +24,17 @@ struct AtelierFM: Equatable, Sendable {
     let cadreTable: CGRect
     /// Où se trouve chaque rune des lignes lues ; `nil` sans les en-têtes Pa et Ra.
     var runes: EmplacementsRunes?
+
+    /**
+     * Lignes lues avec leurs deux bornes - Ce qui reconnaît l'objet
+     */
+    var lignesLues: [ObjetConnu.LigneLue] {
+        //Lignes naturelles dont min et max sont lus
+        objet.lignes.compactMap { ligne in
+            guard let max = ligne.max, let min = mins[ligne.effet] else { return nil }
+            return ObjetConnu.LigneLue(effet: ligne.effet, min: min, max: max)
+        }
+    }
 
     /// Les cases des runes : une rangée par ligne de l'objet, une colonne par
     /// rang (simple, Pa, Ra), dans le repère des textes.
@@ -77,6 +90,7 @@ struct AtelierFM: Equatable, Sendable {
         // Les lignes de la table : un effet dans sa colonne, ses bornes à côté.
         var lignes: [ObjetFM.Ligne] = []
         var rangees: [Int: CGFloat] = [:]
+        var mins: [Int: Int] = [:]
         var inconnues: [String] = []
         var occupe = en.cadre
         let effets = textes.filter {
@@ -100,6 +114,7 @@ struct AtelierFM: Equatable, Sendable {
             // Ni min ni max : une exo (« - »). Un min sans max : une case mal lue.
             lignes.append(ObjetFM.Ligne(effet: effet.id, valeur: points, max: max, exo: min == nil && max == nil))
             rangees[effet.id] = texte.cadre.midY
+            if let min { mins[effet.id] = min }
         }
 
         // Ce que la lecture suivante relit : l'en-tête, la table et le reliquat.
@@ -116,7 +131,7 @@ struct AtelierFM: Equatable, Sendable {
         let historique = colonne.compactMap { TexteFM.entree($0.texte) }
         for texte in colonne { occupe = occupe.union(texte.cadre) }
 
-        return AtelierFM(objet: ObjetFM(lignes: lignes.sorted { $0.effet < $1.effet }), inconnues: inconnues,
+        return AtelierFM(objet: ObjetFM(lignes: lignes.sorted { $0.effet < $1.effet }), inconnues: inconnues, mins: mins,
                          reliquat: reliquatVu.flatMap { TexteFM.reliquat([$0.texte]) }, historique: historique,
                          cadre: occupe.union(table), cadreTable: table,
                          runes: en.colonnesRunes(textes, rangees: rangees).map { EmplacementsRunes(colonnes: $0, rangees: rangees) })

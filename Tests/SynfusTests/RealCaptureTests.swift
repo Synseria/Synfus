@@ -162,7 +162,7 @@ struct RealCaptureTests {
         var gardees = CatalogueFMDofusDB.gardees()
         if gardees == nil { gardees = try await CatalogueFMDofusDB.telecharger() }
         let catalogueGarde = try #require(gardees)
-        let catalogue = CatalogueFM(effets: catalogueGarde.effets, runes: catalogueGarde.runes)
+        let catalogue = catalogueGarde.catalogue
         Sortie.dire("catalogue : \(catalogue.effets.count) effets, \(catalogue.runes.values.joined().count) runes")
         let moteur = MoteurOCR()
         var suivi = SuiviFM()

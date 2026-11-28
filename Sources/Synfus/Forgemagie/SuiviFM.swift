@@ -5,43 +5,60 @@ import Foundation
 /// par la suivante, identique — ou d'emblée (`sure`) quand elle est l'issue
 /// plausible du clic du joueur, ou lue sur une image restée identique : une
 /// lecture prise pendant l'animation du jeu, ou un chiffre mal lu, n'invente
-/// pas de fusion. Les jets max lus restent
-/// connus pour la séance : une case min/max mal lue n'en fait pas une exo.
-/// Un autre objet — aucune ligne commune, ou un jet max qui change — repart
-/// de zéro. Pur.
+/// pas de fusion. Les jets max lus restent connus pour la séance : une case
+/// min/max mal lue n'en fait pas une exo. L'objet reconnu (`ObjetConnu`)
+/// donne les bornes exactes de chaque ligne, et les lignes sorties de la vue
+/// (la table défile) gardent leur dernière valeur vue. Un autre objet — aucune
+/// ligne commune, un jet max qui change, ou une lecture qui contredit l'objet
+/// reconnu — repart de zéro. Pur.
 struct SuiviFM: Equatable, Sendable {
     private(set) var atelier: AtelierFM?
     private(set) var derniere: FusionFM?
     private(set) var comptes: [FusionFM.Issue: Int] = [:]
     /// Change à chaque nouvel objet posé sur l'atelier.
     private(set) var objet = 0
+    /** Objet reconnu sur l'atelier ; `nil` tant que DofusDB ne l'a pas désigné **/
+    private(set) var objetConnu: ObjetConnu?
     /// La lecture vue une fois, en attente de confirmation.
     private var brouillon: AtelierFM?
     /// Les jets max de l'objet, par effet, lus pendant la séance.
     private var maxConnus: [Int: Int] = [:]
+    /** Dernière valeur lue de chaque ligne de l'objet : hors de la vue, elle reste **/
+    private var lignesVues: [Int: ObjetFM.Ligne] = [:]
 
     /// Une lecture de l'atelier ; rend l'issue d'une fusion si elle en montre une.
     /// `sure` : elle n'attend pas la confirmation d'une seconde lecture.
     @discardableResult
     mutating func lu(_ lecture: AtelierFM, catalogue: CatalogueFM, sure: Bool = false) -> FusionFM? {
-        let complete = completer(lecture)
-        guard sure || brouillon.map({ Self.memesValeurs($0, complete) }) == true else {
-            self.brouillon = complete
+        //Confirmation : sûre d'emblée, ou la même qu'à la lecture d'avant
+        let provisoire = completer(lecture)
+        guard sure || brouillon.map({ Self.memesValeurs($0, provisoire) }) == true else {
+            self.brouillon = provisoire
             return nil
         }
+
+        //Autre objet que celui reconnu : la séance repart de zéro
+        if let connu = objetConnu, connu.contreditPar(lecture.lignesLues) { nouvelObjet() }
+
+        //Lecture retenue, complétée par l'objet et les lignes vues avant
+        let complete = completer(lecture)
         self.brouillon = complete
         defer {
             atelier = complete
             for ligne in complete.objet.lignes { if let max = ligne.max { maxConnus[ligne.effet] = max } }
+            for ligne in lecture.objet.lignes { lignesVues[ligne.effet] = complete.objet.ligne(ligne.effet) }
         }
+
+        //Rien de changé
         guard let avant = atelier, !Self.memesValeurs(avant, complete) else { return nil }
+
+        //Un autre objet, sans ligne commune ou d'autres jets max
         guard Self.memeObjet(avant.objet, complete.objet) else {
-            derniere = nil
-            comptes = [:]
-            maxConnus = [:]
-            objet += 1
+            nouvelObjet()
             return nil
         }
+
+        //Fusion constatée et comptée
         guard let fusion = FusionFM.constater(avant: avant.objet, apres: complete.objet, catalogue: catalogue,
                                               reliquatAvant: avant.reliquat, reliquatApres: complete.reliquat)
         else { return nil }
@@ -50,14 +67,61 @@ struct SuiviFM: Equatable, Sendable {
         return fusion
     }
 
-    /// Les jets max manquants repris de ceux déjà lus.
+    /**
+     * Objet reconnu par DofusDB - Ses bornes remplacent celles lues
+     */
+    mutating func reconnu(_ objetConnu: ObjetConnu) {
+        //Objet retenu, lecture en place complétée par lui
+        self.objetConnu = objetConnu
+        if let atelier { self.atelier = completer(atelier) }
+    }
+
+    /**
+     * Nouvel objet sur l'atelier - Comptes, bornes et lignes vues oubliés
+     */
+    mutating func nouvelObjet() {
+        //Séance remise à zéro, numéro d'objet suivant
+        atelier = nil
+        brouillon = nil
+        derniere = nil
+        comptes = [:]
+        maxConnus = [:]
+        lignesVues = [:]
+        objetConnu = nil
+        objet += 1
+    }
+
+    /**
+     * Jets de l'objet reconnu jamais lus - La table ne les a pas encore montrés
+     */
+    var jetsJamaisVus: [ObjetConnu.Jet] {
+        //Jets sans ligne vue
+        objetConnu?.jets.filter { lignesVues[$0.effet] == nil && atelier?.objet.ligne($0.effet) == nil } ?? []
+    }
+
+    /**
+     * Lecture complétée - Bornes de l'objet reconnu (ou jets max déjà lus) et lignes hors de la vue
+     */
     private func completer(_ lecture: AtelierFM) -> AtelierFM {
-        let lignes = lecture.objet.lignes.map { ligne -> ObjetFM.Ligne in
+        //Bornes de chaque ligne lue : l'objet reconnu, sinon le max déjà lu
+        var lignes = lecture.objet.lignes.map { ligne -> ObjetFM.Ligne in
+            if let jet = objetConnu?.jet(ligne.effet) { return ObjetFM.Ligne(effet: ligne.effet, valeur: ligne.valeur, max: jet.max) }
             guard ligne.max == nil, let max = maxConnus[ligne.effet] else { return ligne }
             return ObjetFM.Ligne(effet: ligne.effet, valeur: ligne.valeur, max: max)
         }
-        return AtelierFM(objet: ObjetFM(lignes: lignes), inconnues: lecture.inconnues, reliquat: lecture.reliquat,
-                         historique: lecture.historique, cadre: lecture.cadre, cadreTable: lecture.cadreTable, runes: lecture.runes)
+
+        //Lignes de l'objet hors de la vue, à leur dernière valeur lue
+        for jet in objetConnu?.jets ?? [] where lecture.objet.ligne(jet.effet) == nil {
+            if let vue = lignesVues[jet.effet] { lignes.append(vue) }
+        }
+
+        //Bornes min de l'objet reconnu, sinon celles lues
+        let mins = objetConnu.map { Dictionary($0.jets.map { ($0.effet, $0.min) }, uniquingKeysWith: { premier, _ in premier }) } ?? lecture.mins
+
+        //Retour de l'atelier complété
+        return AtelierFM(objet: ObjetFM(lignes: lignes.sorted { $0.effet < $1.effet }), inconnues: lecture.inconnues, mins: mins,
+                         reliquat: lecture.reliquat, historique: lecture.historique, cadre: lecture.cadre,
+                         cadreTable: lecture.cadreTable, runes: lecture.runes)
     }
 
     /// Deux lectures qui disent la même chose de l'objet.
