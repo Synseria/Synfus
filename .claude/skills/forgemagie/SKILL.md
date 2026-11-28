@@ -29,7 +29,9 @@ Synfus lit l'atelier et l'affiche ; il ne pose ni ne fusionne jamais une rune (C
   neutre ; perte seule → échec ; rien → pas de fusion.
 - **Séance** (`SuiviFM`, une par perso, oubliée à la fermeture du panneau) : une lecture ne compte que
   **confirmée** par la suivante, identique (animation du jeu, chiffre mal lu) — une image inchangée,
-  sans OCR, rejoue la dernière lecture et la confirme ; les jets max lus restent connus (une case mal
+  sans OCR, rejoue la dernière lecture et la confirme — ou **sûre d'emblée** quand elle est l'issue
+  plausible du clic en attente (`AttenteClic.plausible` : rien de changé, ou une fusion lisible sur
+  le même objet, le gain sur la rune cliquée seulement) ; les jets max lus restent connus (une case mal
   lue n'en fait pas une exo). Un autre objet ou un autre perso oublie la cible réglée.
 - **Conseil** (`ConseilFM`) : pour chaque ligne sous sa cible (jet max par défaut, ou la cible réglée au
   survol de la ligne, par crans de la plus petite rune), chaque rune de son effet reçoit un score
@@ -51,11 +53,16 @@ Synfus lit l'atelier et l'affiche ; il ne pose ni ne fusionne jamais une rune (C
 - Pas de zone calibrée ni de genre : la première lecture fait l'OCR du contenu entier
   (`LecteurEcran.imageDevant` puis `textes`), l'atelier se retrouve par l'en-tête « Min / Max / Effets /
   Carac. » (le premier complet : une infobulle peut porter « Effets » ; « Max » se lit parfois en
-  lettres cyrilliques : c'est la case entre Min et les effets), et les suivantes se bornent à son
-  cadre élargi (stocks compris). Toutes les 1,5 s, panneau ouvert et Dofus devant ; 5 s atelier absent ;
-  une image identique à la précédente ne repasse pas par l'OCR.
-- L'historique est sur cinq pas et demi de colonne (pas Min–Max) à gauche de « Min » : il se lit aussi
-  dans une lecture bornée, et le suivi de quêtes n'y entre pas. Il n'est pas encore recoupé avec la table.
+  lettres cyrilliques : c'est la case entre Min et les effets), et les suivantes se bornent à sa
+  table et son reliquat élargis (`cadreTable`, stocks compris, sans l'historique : l'OCR y coûte
+  moins). Une capture toutes les 50 ms, panneau ouvert et Dofus devant ; 3 s atelier absent ; une
+  image identique à la précédente ne repasse pas par l'OCR ; sans clic en attente, deux OCR d'images
+  qui bougent (survol, défilement) à 120 ms d'écart au moins. Mesuré sur captures : OCR de
+  l'atelier entier ~80 ms à 1 700 px de large, ~50 ms à 850 ; la colonne des effets seule ~25 ms.
+  En jeu : Diagnostic ▸ Forgemagie (`DiagnosticFM` : captures par seconde, capture, OCR, clic → image
+  changée, clic → conseil).
+- L'historique est sur cinq pas et demi de colonne (pas Min–Max) à gauche de « Min » : il se lit à la
+  première lecture (contenu entier), pas dans la table seule ; le suivi de quêtes n'y entre pas. Il n'est pas encore recoupé avec la table.
 - L'OCR rend les cases **une à une et dans le désordre** : rangées par position. Colonne des effets
   entre « Max » et « Modif. » (l'infobulle d'une rune, à droite, n'y entre pas) ; min et max à
   mi-pas de leur en-tête. Historique : à gauche de « Min », sous « FUSIONNER », au-dessus de
@@ -67,8 +74,10 @@ Synfus lit l'atelier et l'affiche ; il ne pose ni ne fusionne jamais une rune (C
   pas à droite des en-têtes Pa et Ra ; rangée de chaque effet. Le calque (`CalqueForgemagie`, sur
   `CalqueSurJeu`) y entoure la case de la meilleure rune.
 - **Après un clic** du joueur dans le cadre de l'atelier (observé par un moniteur global passif,
-  jamais émis) : relecture à 250 ms puis toutes les 350 ms jusqu'à une lecture sûre
-  (`SuiviFM.AttenteClic` : deux lectures égales et différentes d'avant le clic, ou égales depuis
-  1,2 s, ou 4 s passées) ; pendant ce temps, « Lecture… », conseils voilés et calque retiré.
+  jamais émis) : relecture aussitôt, la case de rune sous le clic retenue
+  (`EmplacementsRunes.rune(sous:)`), jusqu'à une lecture sûre (`SuiviFM.AttenteClic` : sûre et
+  différente d'avant le clic, ou la même 0,6 s après lui, ou 2 s passées) ; pendant ce temps,
+  « Lecture… », conseils voilés et calque retiré.
   Le conseil n'a qu'une source : `ForgemagieModele.propositions`.
 - Fixtures : `FixturesAtelierFM` (textes et cadres de quatre captures, sans image ni tchat).
+

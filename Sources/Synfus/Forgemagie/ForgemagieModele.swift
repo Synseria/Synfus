@@ -3,14 +3,16 @@ import CoreGraphics
 import Foundation
 
 /// L'assistant de forgemagie, tant que son panneau est ouvert : le catalogue
-/// des runes (DofusDB, gardé sur le disque), une lecture de l'atelier du perso
-/// devant toutes les `intervalle` secondes, une séance par perso, et la cible
-/// de jet voulue. La première lecture cherche l'atelier dans tout le contenu ;
-/// trouvé, les suivantes se bornent à son cadre. Une image identique à la
-/// précédente ne repasse pas par l'OCR. Un clic du joueur dans l'atelier fait
-/// relire aussitôt, et vite, jusqu'à une lecture sûre (`enLecture`) ; la rune
-/// conseillée est entourée sur le jeu (`CalqueSurJeu`). Lire et conseiller
-/// seulement : le clic est observé, jamais émis ; rien n'est posé ni fusionné.
+/// des runes (DofusDB, gardé sur le disque), une séance par perso, et la cible
+/// de jet voulue. L'atelier du perso devant se capture toutes les
+/// `intervalle` : la première lecture le cherche dans tout le contenu ; trouvé,
+/// les suivantes se bornent à sa table et son reliquat, sans l'historique.
+/// Une image identique à la précédente ne repasse pas par l'OCR et confirme
+/// la lecture d'avant. Après un clic du joueur dans l'atelier, la lecture
+/// plausible pour ce clic est retenue d'emblée (`AttenteClic.plausible`) ; la
+/// rune conseillée est entourée sur le jeu (`CalqueSurJeu`). Lire et
+/// conseiller seulement : le clic est observé, jamais émis ; rien n'est posé
+/// ni fusionné.
 @MainActor
 final class ForgemagieModele: ObservableObject {
     static let shared = ForgemagieModele()
@@ -29,12 +31,14 @@ final class ForgemagieModele: ObservableObject {
 
     var suivi: SuiviFM { perso.flatMap { suivis[$0] } ?? SuiviFM() }
 
-    static let intervalle: Duration = .milliseconds(1500)
-    /// Après un clic : le temps que le jeu montre la fusion, puis des lectures serrées.
-    static let attenteApresClic: Duration = .milliseconds(250)
-    static let intervalleApresClic: Duration = .milliseconds(350)
-    /// L'atelier absent, on regarde moins souvent : l'OCR du contenu entier coûte.
-    static let intervalleAbsent: Duration = .seconds(5)
+    /** Entre deux captures de l'atelier : une image identique ne coûte qu'une empreinte **/
+    static let intervalle: Duration = .milliseconds(50)
+    /** Dofus pas devant : rien à lire, on regarde moins souvent **/
+    static let intervalleDerriere: Duration = .milliseconds(500)
+    /** L'atelier absent : l'OCR du contenu entier coûte **/
+    static let intervalleAbsent: Duration = .seconds(3)
+    /** Sans clic en attente, deux OCR d'images qui bougent (survol, défilement) à cet écart au moins **/
+    static let ecartOCR: TimeInterval = 0.12
     /// Autour du dernier cadre lu : l'atelier se déplace peu, la table s'allonge.
     nonisolated private static let marge = 0.08
     /// Après un téléchargement manqué, le suivant attend.
@@ -51,6 +55,8 @@ final class ForgemagieModele: ObservableObject {
     private var moniteurClic: Any?
     /// Le clic en attente de sa lecture sûre.
     private var clic: SuiviFM.AttenteClic?
+    /** Fin du dernier OCR **/
+    private var dernierOCR = Date.distantPast
     // Paresseux : la vue observe `shared`, qui ne doit pas se construire pendant sa propre initialisation.
     private lazy var calque = CalqueSurJeu(CalqueForgemagie())
 
@@ -118,26 +124,45 @@ final class ForgemagieModele: ObservableObject {
 
     // MARK: - Clic et calque
 
-    /// Un clic du joueur dans l'atelier (une fusion, peut-être) : on relit tout
-    /// de suite, puis serré, jusqu'à une lecture sûre.
+    /**
+     * Gestion d'un clic du joueur dans l'atelier - Une fusion, peut-être : relecture immédiate
+     *
+     * La case de rune sous le clic, si c'en est une, borne ce que la lecture
+     * suivante peut montrer pour être retenue d'emblée.
+     */
     private func clique() {
+        //Arrêt hors de l'atelier du perso devant
         guard tache != nil, !absent, let region, let fenetre = FenetreJeu.devant(), fenetre.perso == perso,
               let pointeur = fenetre.pointeur(), region.rect.contains(pointeur) else { return }
-        clic = SuiviFM.AttenteClic(le: Date(), avant: suivi.atelier)
+
+        //Rune sous le clic et sa puissance
+        let atelier = suivi.atelier
+        let rune = atelier?.runes?.rune(sous: pointeur).flatMap { cliquee in
+            catalogue?.runes[cliquee.effet]?.first { $0.rang == cliquee.rang }
+                .map { SuiviFM.AttenteClic.Rune(effet: $0.effet, puissance: $0.puissance) }
+        }
+
+        //Attente de la lecture, conseil voilé, relecture tout de suite
+        clic = SuiviFM.AttenteClic(le: Date(), avant: atelier, rune: rune)
+        DiagnosticFM.shared.clic()
         if !enLecture { enLecture = true }
         revoirCalque()
-        boucler(apres: Self.attenteApresClic)
+        boucler(apres: .zero)
     }
 
-    /// Une lecture depuis le clic (`nil` : rien de lu) ; sûre, le conseil revient.
-    private func suivreClic(_ atelier: AtelierFM?) {
-        guard var attente = clic else { return }
-        if attente.lu(atelier, a: Date()) {
-            clic = nil
-            enLecture = false
-        } else {
-            clic = attente
-        }
+    /**
+     * Lecture vue depuis le clic - Le conseil revient quand l'attente est finie
+     *
+     * `nil` : rien de lu ; `sure` : la lecture a été retenue.
+     */
+    private func suivreClic(_ atelier: AtelierFM?, sure: Bool) {
+        //Arrêt sans clic en attente, ou attente pas finie
+        guard let attente = clic, attente.lu(atelier, sure: sure, a: Date()) else { return }
+
+        //Fin de l'attente, conseil rendu
+        clic = nil
+        enLecture = false
+        DiagnosticFM.shared.conseilRendu()
     }
 
     /// Le calque sur le jeu : la rune conseillée entourée, tant que l'atelier
@@ -177,57 +202,80 @@ final class ForgemagieModele: ObservableObject {
         }
     }
 
-    /// Une lecture ; rend la pause avant la suivante.
+    /**
+     * Lecture de l'atelier - Pause avant la suivante
+     */
     private func lire() async -> Duration {
+        //Catalogue et calque, quoi qu'il arrive
         chargerCatalogue()
         defer { revoirCalque() }
-        suivreClic(nil)
+        suivreClic(nil, sure: false)
+
+        //Arrêt sans catalogue ni perso Dofus devant
         guard let catalogue, WindowManager.shared.frontmostIsDofus, let devant = LecteurEcran.shared.persoDevant
-        else { return Self.intervalle }
-        let pause = clic == nil ? Self.intervalle : Self.intervalleApresClic
+        else { return Self.intervalleDerriere }
+
+        //Capture de la table, ou du contenu entier tant que l'atelier n'est pas trouvé
         let zone = region ?? ZoneEcran.entiere
+        let debut = Date()
         guard let image = await LecteurEcran.shared.imageDevant(region: zone), !Task.isCancelled else { return Self.intervalle }
-        // Rien n'a bougé : pas d'OCR.
+        DiagnosticFM.shared.capture(Date().timeIntervalSince(debut))
+
+        //Image inchangée : pas d'OCR, la lecture d'avant est confirmée
         let signature = Self.empreinte(image)
         if signature == empreinte {
-            // L'image n'a pas bougé : la même lecture, qui confirme la précédente.
             if let derniere = derniereLecture, derniere.perso == devant {
-                appliquer(derniere.atelier, perso: devant, catalogue: catalogue)
-                suivreClic(derniere.atelier)
+                appliquer(derniere.atelier, perso: devant, catalogue: catalogue, sure: true)
+                suivreClic(derniere.atelier, sure: true)
             }
-            return absent ? Self.intervalleAbsent : pause
+            return absent ? Self.intervalleAbsent : Self.intervalle
         }
+
+        //Image qui bouge sans clic (survol, défilement) : OCR espacés
+        DiagnosticFM.shared.changement()
+        if clic == nil, Date().timeIntervalSince(dernierOCR) < Self.ecartOCR { return Self.intervalle }
+
+        //OCR de l'image nouvelle
         empreinte = signature
+        let debutOCR = Date()
         let textes = Self.dansLeContenu(await LecteurEcran.shared.textes(image: image), region: zone)
+        dernierOCR = Date()
+        DiagnosticFM.shared.ocr(dernierOCR.timeIntervalSince(debutOCR))
         guard !Task.isCancelled else { return Self.intervalle }
+
+        //Atelier perdu dans la table : il a bougé ou s'est fermé, on le recherche partout
         guard let atelier = AtelierFM.lire(textes, catalogue: catalogue) else {
-            // Perdu dans le cadre : l'atelier a bougé ou s'est fermé, on le recherche partout.
             if region != nil {
                 region = nil
                 empreinte = nil
-                return pause
+                return Self.intervalle
             }
             if !absent { absent = true }
             return Self.intervalleAbsent
         }
+
+        //Atelier lu : la suite se borne à sa table
         absent = false
-        region = Self.autour(atelier.cadre)
+        region = Self.autour(atelier.cadreTable)
         derniereLecture = (devant, atelier)
-        appliquer(atelier, perso: devant, catalogue: catalogue)
-        suivreClic(atelier)
-        return pause
+
+        //Retenue d'emblée si plausible pour le clic en attente
+        let sure = clic?.plausible(atelier, catalogue: catalogue) ?? false
+        appliquer(atelier, perso: devant, catalogue: catalogue, sure: sure)
+        suivreClic(atelier, sure: sure)
+        return Self.intervalle
     }
 
     /// Une lecture versée à la séance du perso. Un autre perso, ou un autre
     /// objet sur l'atelier : la cible réglée ne vaut plus.
-    private func appliquer(_ atelier: AtelierFM, perso devant: String, catalogue: CatalogueFM) {
+    private func appliquer(_ atelier: AtelierFM, perso devant: String, catalogue: CatalogueFM, sure: Bool) {
         if perso != devant {
             perso = devant
             cibles = [:]
         }
         var suivi = suivis[devant] ?? SuiviFM()
         let objet = suivi.objet
-        suivi.lu(atelier, catalogue: catalogue)
+        suivi.lu(atelier, catalogue: catalogue, sure: sure)
         if suivi.objet != objet { cibles = [:] }
         if suivi != suivis[devant] { suivis[devant] = suivi }
     }

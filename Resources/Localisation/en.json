@@ -381,6 +381,7 @@
   "forgemagie.jetParfait.aide": "Every line aims at its max roll again.",
   "forgemagie.lecture": "Reading…",
   "forgemagie.lecture.aide": "Synfus is rereading the workshop after your click: wait for it before the next rune.",
+  "forgemagie.mesures": "%lld captures per second · capture %lld ms · OCR %lld ms · click → image changed %@ ms · click → advice %@ ms",
   "forgemagie.over.poids": "over %@ / %lld",
   "forgemagie.plafond.aide": "Weight above the max roll (over) or of the added line (exo), against the line's cap.",
   "forgemagie.raison.comble": "Fills %lld of the %lld missing points",
