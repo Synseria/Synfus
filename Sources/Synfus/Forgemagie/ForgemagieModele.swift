@@ -472,4 +472,19 @@ final class ForgemagieModele: ObservableObject {
         let r = cadre.insetBy(dx: -marge, dy: -marge).intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
         return ZoneEcran(x: r.minX, y: r.minY, largeur: r.width, hauteur: r.height)
     }
+
+    #if DEBUG
+    /**
+     * Séance d'exemple des captures - Rien ne se lit à l'écran ni ne se télécharge
+     */
+    func poserPourCaptures(catalogue: CatalogueFM, suivi: SuiviFM, perso: String, cibles: [Int: Int], difficulte: DifficulteFM?) {
+        //Catalogue, séance du perso, cibles et difficulté posés tels quels
+        self.catalogue = catalogue
+        suivis = [perso: suivi]
+        self.perso = perso
+        self.cibles = cibles
+        self.difficulte = difficulte
+        absent = false
+    }
+    #endif
 }

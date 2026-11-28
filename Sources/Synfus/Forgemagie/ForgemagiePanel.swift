@@ -140,10 +140,9 @@ struct ForgemagieVue: View {
         .bordsRedimensionnables(.cotes)
     }
 
-    /** Titre : l'objet reconnu et son niveau, sinon « Forgemagie » **/
+    /** Titre : l'objet reconnu, sinon « Forgemagie » ; son niveau est dans la liste des épinglés **/
     private var titre: String {
-        guard let objet = modele.objetConnu else { return L("forgemagie.titre") }
-        return L("forgemagie.objet", objet.nom(L10n.courante.langue.rawValue), objet.niveau)
+        modele.objetConnu?.nom(L10n.courante.langue.rawValue) ?? L("forgemagie.titre")
     }
 
     @ViewBuilder
@@ -253,9 +252,7 @@ struct SeanceForgemagie: View {
                 .font(Jetons.typoMeta.font)
                 .foregroundStyle(Color.jeton(\.encre2))
             if let difficulte = modele.difficulte {
-                ProgressView(value: Double(difficulte.pourcent), total: 100)
-                    .progressViewStyle(.linear)
-                    .tint(Color.jeton(Self.teinte(difficulte)))
+                JaugeFM(part: Double(difficulte.pourcent) / 100, teinte: Color.jeton(Self.teinte(difficulte)))
                 Text(Self.valeur(difficulte))
                     .font(Jetons.typoCorps.font)
                     .monospacedDigit()
@@ -437,6 +434,24 @@ struct SeanceForgemagie: View {
     }
 }
 
+/**
+ * Jauge de la difficulté - Dessinée : celle du système grise dans une app inactive, ce que Synfus est devant le jeu
+ */
+private struct JaugeFM: View {
+    let part: Double
+    let teinte: Color
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.jeton(\.encre3).opacity(Jetons.opaciteDesactive))
+                Capsule().fill(teinte).frame(width: geo.size.width * min(1, max(0, part)))
+            }
+        }
+        .frame(height: Jetons.epaisseurFocus * 2)
+    }
+}
+
 /** Ligne montrée dans le panneau : lue, voulue (exo à poser) ou jamais lue **/
 struct LigneMontree: Equatable {
     let ligne: ObjetFM.Ligne
@@ -468,18 +483,20 @@ private struct LigneFM: View {
                 .foregroundStyle(Color.jeton(ligne.lue ? \.encre : \.encre3))
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .layoutPriority(1)
             if ligne.lue, let poids = objet.poidsOverExo(l, catalogue), poids > 0 {
                 let texte = poids.formatted(.number.precision(.fractionLength(0...1)))
-                let plafond = Int(ObjetFM.plafondOverExo)
-                EtiquetteFilet(texte: l.exo ? L("forgemagie.exo.poids", texte, plafond) : L("forgemagie.over.poids", texte, plafond),
+                EtiquetteFilet(texte: l.exo ? L("forgemagie.exo.poids", texte) : L("forgemagie.over.poids", texte),
                                taille: Jetons.typoMeta)
                     .fixedSize()
                     .foregroundStyle(Color.jeton(poids > ObjetFM.plafondOverExo ? \.danger
                         : poids > ObjetFM.plafondOverExo * 0.8 ? \.avertissement : \.encre2))
-                    .infobulleSurvol(L("forgemagie.plafond.aide"))
+                    .infobulleSurvol(L("forgemagie.plafond.aide", Int(ObjetFM.plafondOverExo)))
             }
             Text(valeur)
                 .monospacedDigit()
+                .lineLimit(1)
+                .fixedSize()
                 .foregroundStyle(Color.jeton(\.encre2))
             ChampNombre(valeur: cible, largeur: Self.largeurCible, bornes: bornes, pas: pas,
                         bon: modele.cibles[l.effet] != nil ? true : nil)
