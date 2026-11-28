@@ -6,8 +6,10 @@ import SynseriaDesign
  * Panneau de forgemagie - Ne prend le clavier que pour taper une cible
  *
  * Un clic sur un champ le rend clé sans activer Synfus (comme la chasse) ;
- * Entrée ou Échap rend la frappe au jeu. Un clic ailleurs dans le panneau
- * (copier une rune, épingler) laisse le clavier au jeu.
+ * Entrée ou Échap prend la valeur et rend la frappe au jeu (le panneau,
+ * retiré puis reposé sans devenir clé, laisse la fenêtre du jeu reprendre
+ * le clavier). Un clic ailleurs dans le panneau (copier une rune, épingler)
+ * laisse le clavier au jeu.
  */
 private final class PanneauForgemagie: PanneauDeJeu {
     /** Un champ a été cliqué : le panneau peut prendre le clavier **/
@@ -27,7 +29,8 @@ private final class PanneauForgemagie: PanneauDeJeu {
             super.sendEvent(event)
             makeFirstResponder(nil)
             saisie = false
-            resignKey()
+            orderOut(nil)
+            orderFrontRegardless()
             return
         }
         super.sendEvent(event)
@@ -200,8 +203,9 @@ struct SeanceForgemagie: View {
         //Lignes lues, à leur valeur
         var montrees = atelier.objet.lignes.map { LigneMontree(ligne: $0, lue: true, voulue: false) }
 
-        //Exos voulues, pas encore posées
-        for effet in modele.cibles.keys.sorted() where atelier.objet.ligne(effet) == nil {
+        //Exos voulues, pas encore posées : ni sur l'objet lu, ni dans ses jets pas encore lus
+        let jamaisVus = Set(suivi.jetsJamaisVus.map(\.effet))
+        for effet in modele.cibles.keys.sorted() where atelier.objet.ligne(effet) == nil && !jamaisVus.contains(effet) {
             montrees.append(LigneMontree(ligne: ObjetFM.Ligne(effet: effet, valeur: 0, max: nil, exo: true), lue: true, voulue: true))
         }
 
@@ -500,7 +504,7 @@ private struct LigneFM: View {
                 .fixedSize()
                 .foregroundStyle(Color.jeton(\.encre2))
             ChampNombre(valeur: cible, largeur: Self.largeurCible, bornes: bornes, pas: pas,
-                        bon: modele.cibles[l.effet] != nil ? true : nil)
+                        enDirect: false, bon: modele.cibles[l.effet] != nil ? true : nil)
                 .infobulleSurvol(L("forgemagie.cible.aide", bornes.upperBound))
             if ligne.voulue {
                 Button { modele.fixerCible(l, a: 0) } label: { Image(systemName: "xmark") }

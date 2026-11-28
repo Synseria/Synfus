@@ -154,5 +154,38 @@ struct ObjetConnuTests {
         Sortie.dire("\(objet.nom("fr")) niveau \(objet.niveau), \(candidats.count) candidat(s), icônes \(vrai.icones.count)")
         #expect(objet.id == 8919)
         #expect(vrai.icone(125)?.absoluteString == "https://dofusdb.fr/icons/characteristics/tx_vitality.png")
+        // Les exos lourdes : PA, PM, PO.
+        #expect(ProbabilitesFM.exosLourdes.map { vrai.effets[$0]?.nom ?? "?" }.sorted() == ["PA", "PM", "Portée"])
+    }
+
+    @Test("Après un clic, la table défilée se compare complétée : « Lecture… » ne tombe pas trop tôt")
+    func attenteSurTableDefilee() {
+        func atelier(_ lignes: [ObjetFM.Ligne], mins: [Int: Int]) -> AtelierFM {
+            AtelierFM(objet: ObjetFM(lignes: lignes), inconnues: [], mins: mins, reliquat: 0, historique: [], cadre: .zero, cadreTable: .zero)
+        }
+        var suivi = SuiviFM()
+        suivi.lu(atelier([.init(effet: 125, valeur: 40, max: 45), .init(effet: 174, valeur: 180, max: 200)], mins: [125: 36, 174: 151]),
+                 catalogue: catalogue, sure: true)
+        suivi.reconnu(ailes)
+        let t0 = Date(timeIntervalSinceReferenceDate: 0)
+        let attente = SuiviFM.AttenteClic(le: t0, avant: suivi.atelier)
+        // La Vitalité est sortie de la vue, rien n'a fusionné : brute, la lecture différerait.
+        let brute = atelier([.init(effet: 174, valeur: 180, max: 200)], mins: [174: 151])
+        #expect(attente.lu(brute, sure: true, a: t0.addingTimeInterval(0.1)))
+        #expect(!attente.lu(suivi.completer(brute), sure: true, a: t0.addingTimeInterval(0.1)))
+        #expect(attente.plausible(suivi.completer(brute), catalogue: catalogue))
+    }
+
+    @Test("Une cible sur une ligne pas encore lue n'est ni conseillée ni une exo")
+    @MainActor func cibleHorsDeLaVue() {
+        var suivi = SuiviFM()
+        suivi.lu(AtelierFM(objet: ObjetFM(lignes: [.init(effet: 125, valeur: 40, max: 45)]), inconnues: [], mins: [125: 36], reliquat: 0,
+                           historique: [], cadre: .zero, cadreTable: .zero), catalogue: catalogue, sure: true)
+        suivi.reconnu(ailes)
+        let modele = ForgemagieModele.shared
+        modele.poserPourCaptures(catalogue: catalogue, suivi: suivi, perso: "Amarine", cibles: [174: 190, 123: 3], difficulte: nil)
+        #expect(modele.ciblesLues == [123: 3])
+        #expect(!modele.propositions(nombre: 5).contains { $0.rune.effet == 174 })
+        modele.arreter()
     }
 }

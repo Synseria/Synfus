@@ -365,7 +365,7 @@
   "forgemagie.attente": "Open the game's smithmagic workshop.",
   "forgemagie.catalogue.echec": "Runes unavailable: DofusDB is not answering. Trying again in a minute.",
   "forgemagie.chargement": "Loading runes…",
-  "forgemagie.cible.aide": "The target value: the max roll by default. Type it (Return gives the keyboard back to the game), or adjust it with the arrows or the scroll wheel. Above the max, an over, up to the line's cap (%lld).",
+  "forgemagie.cible.aide": "The target value: the max roll by default. Type it (Return confirms), or adjust it with the arrows or the scroll wheel; empty, it goes back to the max roll. Above the max, an over, up to the line's cap (%lld).",
   "forgemagie.comptes": "CS %lld · NS %lld · F %lld",
   "forgemagie.comptes.aide": "Outcomes seen since the item went on the workshop: critical success, neutral success, failure.",
   "forgemagie.conseil.apres": "→ %lld",

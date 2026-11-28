@@ -20,6 +20,8 @@ struct ChampNombre: View {
     /** Valeurs permises, et l'écart d'un cran de stepper ou de roulette **/
     var bornes: ClosedRange<Int> = ChampNombre.minimum...ChampNombre.maximum
     var pas = 1
+    /** Valeur prise à chaque frappe ; sinon à la fin de la saisie (Entrée, sortie du champ), une seule fois **/
+    var enDirect = true
     /// Encadrement de l'axe : accent si la position lue du perso y est, danger sinon.
     var bon: Bool? = nil
 
@@ -30,7 +32,7 @@ struct ChampNombre: View {
                     .font(Jetons.typoMeta.font)
                     .foregroundStyle(Color.jeton(\.encre2))
             }
-            ChampNombreNS(valeur: $valeur, bornes: bornes, pas: pas)
+            ChampNombreNS(valeur: $valeur, bornes: bornes, pas: pas, enDirect: enDirect)
                 .frame(width: largeur, height: Jetons.hauteurControle)
                 .overlay {
                     if let bon {
@@ -50,6 +52,7 @@ private struct ChampNombreNS: NSViewRepresentable {
     @Binding var valeur: Int?
     let bornes: ClosedRange<Int>
     let pas: Int
+    let enDirect: Bool
 
     func makeNSView(context: Context) -> NSView {
         let coord = context.coordinator
@@ -118,7 +121,8 @@ private struct ChampNombreNS: NSViewRepresentable {
         }
 
         func synchroniser(_ valeur: Int?) {
-            guard let champ, let stepper else { return }
+            //Champ en cours de saisie : sa frappe n'est pas écrasée
+            guard let champ, let stepper, champ.currentEditor() == nil else { return }
             let n = valeur ?? 0
             if champ.integerValue != n { champ.integerValue = n }
             if Int(stepper.doubleValue) != n { stepper.doubleValue = Double(n) }
@@ -129,7 +133,16 @@ private struct ChampNombreNS: NSViewRepresentable {
         }
 
         func controlTextDidChange(_ notification: Notification) {
-            guard let champ = notification.object as? NSTextField else { return }
+            guard parent.enDirect, let champ = notification.object as? NSTextField else { return }
+            parent.valeur = champ.stringValue.isEmpty ? nil : borner(champ.integerValue)
+        }
+
+        /**
+         * Fin de la saisie - La valeur prise une fois, hors saisie en direct
+         */
+        func controlTextDidEndEditing(_ notification: Notification) {
+            //Valeur tapée, ou vide
+            guard !parent.enDirect, let champ = notification.object as? NSTextField else { return }
             parent.valeur = champ.stringValue.isEmpty ? nil : borner(champ.integerValue)
         }
 
