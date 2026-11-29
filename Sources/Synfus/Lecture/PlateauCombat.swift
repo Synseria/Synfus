@@ -214,7 +214,9 @@ enum PlateauCombat {
     /// écartée quand elle est rouge ou bordée de rouge (sort de zone), et
     /// toujours quand le pointeur est passé dessus (`pointeur`, ses positions
     /// successives en pixels de l'image, la plus ancienne d'abord).
-    static func caseActive(_ image: ImageRVB, grille: Grille, pointeur: [CGPoint] = []) -> (x: Int, y: Int)? {
+    /// `chevronsSeuls` : seulement des chevrons de coin, le milieu des côtés
+    /// vide — jamais le liseré plein de la case visée, sort armé.
+    static func caseActive(_ image: ImageRVB, grille: Grille, pointeur: [CGPoint] = [], chevronsSeuls: Bool = false) -> (x: Int, y: Int)? {
         let a = CGFloat(grille.a)
         let visees = casesSousLeTrajet(pointeur, grille: grille)
         // Les cases dont le centre tombe dans l'image.
@@ -228,7 +230,7 @@ enum PlateauCombat {
                 let c = GrilleIso.projeter(cx, cy, a: a, centre: grille.centre)
                 guard c.x > a, c.y > a / 2, c.x < CGFloat(image.width) - a, c.y < CGFloat(image.height) - a / 2,
                       !visees.contains(GrilleIso.Case(cx, cy)) else { continue }
-                let score = contourBlanc(image, centre: c, a: a)
+                let score = contourBlanc(image, centre: c, a: a, chevronsSeuls: chevronsSeuls)
                 guard score >= seuilContour, !interieurRouge(image, centre: c, a: a),
                       grilleLocale(image, grille: grille, autour: c) >= seuilGrilleLocale else { continue }
                 if score > (meilleure?.score ?? 0) {
@@ -337,6 +339,8 @@ enum PlateauCombat {
 
     /** Part blanche des deux branches d'un coin au-dessus de laquelle le chevron est vu **/
     static let seuilChevron = 0.6
+    /** Part blanche du milieu des côtés au-delà de laquelle le liseré est plein, pas en chevrons **/
+    static let seuilMilieux = 0.25
 
     /**
      * Chevron blanc le plus net aux coins d'un losange réduit à `echelle` - 0 sans chevron
@@ -345,9 +349,10 @@ enum PlateauCombat {
      * coins, le milieu des côtés vide ; le perso et son familier en cachent
      * souvent trois. Un coin compte quand ses deux branches (le premier quart
      * de chaque côté) sont blanches et que la pointe ne déborde pas : la case
-     * voisine qui partage ce sommet n'a qu'une branche blanche.
+     * voisine qui partage ce sommet n'a qu'une branche blanche. `pur` : le
+     * milieu des côtés vide aussi, ce que n'est pas le liseré plein d'une case visée.
      */
-    private static func chevron(_ image: ImageRVB, centre: CGPoint, a: CGFloat, echelle: CGFloat) -> Double {
+    private static func chevron(_ image: ImageRVB, centre: CGPoint, a: CGFloat, echelle: CGFloat, pur: Bool = false) -> Double {
         //Sommets du losange : haut, droite, bas, gauche
         let sommets = [CGPoint(x: 0, y: -0.5), CGPoint(x: 1, y: 0), CGPoint(x: 0, y: 0.5), CGPoint(x: -1, y: 0)]
         //Point blanc, à deux pixels près en hauteur : une branche fait trois à cinq pixels, la grille se retrouve au pixel près
@@ -374,20 +379,39 @@ enum PlateauCombat {
             meilleur = max(meilleur, branches.min() ?? 0)
         }
 
-        //Retour du chevron, s'il est net
-        return meilleur >= seuilChevron ? meilleur : 0
+        //Arrêt sans chevron net
+        guard meilleur >= seuilChevron else { return 0 }
+
+        //Chevron pur : le milieu des quatre côtés sans blanc
+        if pur {
+            //Part blanche du milieu des côtés
+            let milieux = sommets.indices.flatMap { rang in
+                let debut = sommets[rang], fin = sommets[(rang + 1) % 4]
+                return stride(from: 0.35, through: 0.65, by: 0.05).map { f in
+                    CGPoint(x: debut.x + (fin.x - debut.x) * f, y: debut.y + (fin.y - debut.y) * f)
+                }
+            }
+            guard Double(milieux.filter(blanc).count) / Double(milieux.count) <= seuilMilieux else { return 0 }
+        }
+
+        //Retour du chevron
+        return meilleur
     }
 
     /// Le score du contour blanc d'une case : le meilleur, à quelques échelles
-    /// près du bord, du tout, des deux côtés du bas et d'un chevron de coin ;
-    /// 0 si l'intérieur ou le pourtour sont blancs aussi — un bouton ou un
-    /// texte de l'interface.
-    static func contourBlanc(_ image: ImageRVB, centre: CGPoint, a: CGFloat) -> Double {
+    /// près du bord, du tout, des deux côtés du bas et d'un chevron de coin
+    /// (seulement d'un chevron pur avec `chevronsSeuls`) ; 0 si l'intérieur ou
+    /// le pourtour sont blancs aussi — un bouton ou un texte de l'interface.
+    static func contourBlanc(_ image: ImageRVB, centre: CGPoint, a: CGFloat, chevronsSeuls: Bool = false) -> Double {
         var meilleur = 0.0
         for echelle in stride(from: 0.8, through: 1.0, by: 0.05) {
+            let coin = chevron(image, centre: centre, a: a, echelle: CGFloat(echelle), pur: chevronsSeuls)
+            guard !chevronsSeuls else {
+                meilleur = max(meilleur, coin)
+                continue
+            }
             let cotes = blancsParCote(image, centre: centre, a: a, echelle: CGFloat(echelle))
-            meilleur = max(meilleur, cotes.reduce(0, +) / 4, (cotes[1] + cotes[2]) / 2,
-                           chevron(image, centre: centre, a: a, echelle: CGFloat(echelle)))
+            meilleur = max(meilleur, cotes.reduce(0, +) / 4, (cotes[1] + cotes[2]) / 2, coin)
         }
         guard meilleur > 0 else { return 0 }
         let dedans = blancsParCote(image, centre: centre, a: a, echelle: 0.55).reduce(0, +) / 4

@@ -54,10 +54,11 @@ Synfus lit l'écran et affiche ; viser et lancer restent au joueur (CGU : aucun 
   seulement, `grilleLocale` ; nette avance sur la suivante). **La case visée par un sort porte le
   même liseré** : écartée quand elle est rouge ou bordée de rouge (sort de zone), et toujours quand
   le pointeur est passé dessus — `casesSousLeTrajet`, du relevé précédent à la fin de la capture ;
-  sans cela le pivot suit la souris. Suivi par `SuiviPivot` (pur) : **sort armé (`PorteeSort.sortPrepare`),
-  et `relevesApresSort` relevés après, aucun contour n'est pris** — le liseré de la cible reste le
-  temps du lancer, et le perso ne marche pas sort armé ; hors de là, une case vue deux relevés de
-  suite devient le pivot ; vue une seule fois, elle ne change rien (ni déplacement ni oubli : un
+  sans cela le pivot suit la souris. Suivi par `SuiviPivot` (pur) : les **chevrons purs** (`caseActive(chevronsSeuls:)` :
+  un coin net, le milieu des côtés vide, `seuilMilieux`) d'abord, le contour en repli ; **sort armé
+  (`PorteeSort.sortPrepare`) et `relevesApresSort` relevés après, les chevrons purs seuls** — la case
+  visée porte un liseré plein, qui reste le temps du lancer ; le perso déplacé puis sort armé
+  aussitôt est ainsi suivi. Une case vue deux relevés de suite devient le pivot ; vue une seule fois, elle ne change rien (ni déplacement ni oubli : un
   liseré d'un instant ne fait pas sauter le pivot) ; la case vue s'oublie à chaque tour. **Le
   marquage du perso actif est fait de chevrons blancs aux quatre coins** (le premier tiers de chaque
   côté, le milieu vide) et le perso debout et son familier en cachent souvent trois : un seul coin

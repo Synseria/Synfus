@@ -62,6 +62,19 @@ struct PlateauCombatTests {
         #expect(hypot(p.x - attendu.x, p.y - attendu.y) < 4)
     }
 
+    @Test("Chevrons seuls : la case du perso, jamais la case visée au liseré plein")
+    func chevronsSeuls() throws {
+        let centre = CGPoint(x: 431.3, y: 257.8)
+        let image = Self.plateau(a: 32, centre: centre, cible: (-3, 1), chevrons: ((2, -1), [.droite, .bas]))
+        let g = try #require(PlateauCombat.grille(image))
+        let position = try #require(PlateauCombat.caseActive(image, grille: g, chevronsSeuls: true))
+        let p = GrilleIso.projeter(position.x, position.y, a: CGFloat(g.a), centre: g.centre)
+        let attendu = GrilleIso.projeter(2, -1, a: 32, centre: centre)
+        #expect(hypot(p.x - attendu.x, p.y - attendu.y) < 4)
+        // La case visée seule, liseré plein : rien.
+        #expect(PlateauCombat.caseActive(Self.plateau(a: 32, centre: centre, cible: (-3, 1)), grille: g, chevronsSeuls: true) == nil)
+    }
+
     /// Deux grilles valent la même si leurs cases coïncident : même `a`, et un
     /// centre de l'une est un centre de l'autre.
     private func coincide(_ g: PlateauCombat.Grille, a: Double, centre: CGPoint) -> Bool {
