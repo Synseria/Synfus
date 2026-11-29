@@ -335,14 +335,59 @@ enum PlateauCombat {
         }
     }
 
+    /** Part blanche des deux branches d'un coin au-dessus de laquelle le chevron est vu **/
+    static let seuilChevron = 0.6
+
+    /**
+     * Chevron blanc le plus net aux coins d'un losange réduit à `echelle` - 0 sans chevron
+     *
+     * Le jeu marque la case du perso actif de chevrons blancs à ses quatre
+     * coins, le milieu des côtés vide ; le perso et son familier en cachent
+     * souvent trois. Un coin compte quand ses deux branches (le premier quart
+     * de chaque côté) sont blanches et que la pointe ne déborde pas : la case
+     * voisine qui partage ce sommet n'a qu'une branche blanche.
+     */
+    private static func chevron(_ image: ImageRVB, centre: CGPoint, a: CGFloat, echelle: CGFloat) -> Double {
+        //Sommets du losange : haut, droite, bas, gauche
+        let sommets = [CGPoint(x: 0, y: -0.5), CGPoint(x: 1, y: 0), CGPoint(x: 0, y: 0.5), CGPoint(x: -1, y: 0)]
+        //Point blanc, à deux pixels près en hauteur : une branche fait trois à cinq pixels, la grille se retrouve au pixel près
+        func blanc(_ p: CGPoint) -> Bool {
+            let x = Int(centre.x + p.x * a * echelle), y = Int(centre.y + p.y * a * echelle)
+            return (-2...2).contains { dy in
+                x >= 0 && y + dy >= 0 && x < image.width && y + dy < image.height && estBlanc(image.rvb(x, y + dy))
+            }
+        }
+
+        //Meilleur coin : la moins blanche de ses deux branches, pointe dégagée
+        var meilleur = 0.0
+        for (rang, sommet) in sommets.enumerated() {
+            //Pointe qui déborde : un trait qui passe, pas un chevron
+            guard !blanc(CGPoint(x: sommet.x * 1.25, y: sommet.y * 1.25)) else { continue }
+
+            //Part blanche de chaque branche, vers les deux sommets voisins
+            let branches = [sommets[(rang + 3) % 4], sommets[(rang + 1) % 4]].map { voisin in
+                let points = stride(from: 0.03, through: 0.27, by: 0.04).map { f in
+                    CGPoint(x: sommet.x + (voisin.x - sommet.x) * f, y: sommet.y + (voisin.y - sommet.y) * f)
+                }
+                return Double(points.filter(blanc).count) / Double(points.count)
+            }
+            meilleur = max(meilleur, branches.min() ?? 0)
+        }
+
+        //Retour du chevron, s'il est net
+        return meilleur >= seuilChevron ? meilleur : 0
+    }
+
     /// Le score du contour blanc d'une case : le meilleur, à quelques échelles
-    /// près du bord, du tout et des deux côtés du bas ; 0 si l'intérieur ou le
-    /// pourtour sont blancs aussi — un bouton ou un texte de l'interface.
+    /// près du bord, du tout, des deux côtés du bas et d'un chevron de coin ;
+    /// 0 si l'intérieur ou le pourtour sont blancs aussi — un bouton ou un
+    /// texte de l'interface.
     static func contourBlanc(_ image: ImageRVB, centre: CGPoint, a: CGFloat) -> Double {
         var meilleur = 0.0
         for echelle in stride(from: 0.8, through: 1.0, by: 0.05) {
             let cotes = blancsParCote(image, centre: centre, a: a, echelle: CGFloat(echelle))
-            meilleur = max(meilleur, cotes.reduce(0, +) / 4, (cotes[1] + cotes[2]) / 2)
+            meilleur = max(meilleur, cotes.reduce(0, +) / 4, (cotes[1] + cotes[2]) / 2,
+                           chevron(image, centre: centre, a: a, echelle: CGFloat(echelle)))
         }
         guard meilleur > 0 else { return 0 }
         let dedans = blancsParCote(image, centre: centre, a: a, echelle: 0.55).reduce(0, +) / 4

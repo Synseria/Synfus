@@ -58,9 +58,12 @@ Synfus lit l'écran et affiche ; viser et lancer restent au joueur (CGU : aucun 
   et `relevesApresSort` relevés après, aucun contour n'est pris** — le liseré de la cible reste le
   temps du lancer, et le perso ne marche pas sort armé ; hors de là, une case vue deux relevés de
   suite devient le pivot ; vue une seule fois, elle ne change rien (ni déplacement ni oubli : un
-  liseré d'un instant ne fait pas sauter le pivot) ; la case vue s'oublie à chaque tour. Le perso
-  debout (et son familier) cache souvent presque tout son liseré : pas de contour, l'ancien pivot
-  reste. Chaque pivot déplacé par un relevé garde sa capture (sans le calque) et une ligne dans
+  liseré d'un instant ne fait pas sauter le pivot) ; la case vue s'oublie à chaque tour. **Le
+  marquage du perso actif est fait de chevrons blancs aux quatre coins** (le premier tiers de chaque
+  côté, le milieu vide) et le perso debout et son familier en cachent souvent trois : un seul coin
+  net suffit (`chevron` : ses deux branches blanches à `seuilChevron`, à 2 px près en hauteur, pointe
+  dégagée ; la voisine qui partage le sommet n'a qu'une branche blanche). Mesuré sur une capture
+  1182 × 720 : un « > » d'environ 10 × 5 px pour a = 31. Chaque pivot déplacé par un relevé garde sa capture (sans le calque) et une ligne dans
   `~/Library/Logs/Synfus/Visee/` (`pivots.log`, 12 captures au plus) : c'est elle qu'on rejoue. Le centre de la portée bleue ne donne pas le
   lanceur : une grande portée couvre la carte, son centre de symétrie est celui de la carte (essayé
   sur trois captures).

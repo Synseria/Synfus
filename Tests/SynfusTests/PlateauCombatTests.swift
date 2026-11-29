@@ -9,7 +9,8 @@ struct PlateauCombatTests {
     /// `visee` rouge à liseré blanc, la case `cible` (visée par un sort à cible
     /// unique) cernée comme l'active.
     static func plateau(largeur: Int = 900, hauteur: Int = 560, a: Double, centre: CGPoint,
-                        active: (Int, Int)? = nil, visee: (Int, Int)? = nil, cible: (Int, Int)? = nil) -> ImageRVB {
+                        active: (Int, Int)? = nil, visee: (Int, Int)? = nil, cible: (Int, Int)? = nil,
+                        chevrons: (case: (Int, Int), coins: Set<Coin>)? = nil) -> ImageRVB {
         var pixels = [UInt8](repeating: 0, count: largeur * hauteur * 4)
         for py in 0..<hauteur {
             for px in 0..<largeur {
@@ -23,11 +24,42 @@ struct PlateauCombatTests {
                 if let visee, (cx, cy) == visee { c = bord > 0.42 ? (250, 250, 250) : (200, 40, 50) }
                 if let active, (cx, cy) == active, bord > 0.40, bord <= 0.47 { c = (252, 252, 250) }
                 if let cible, (cx, cy) == cible, bord > 0.40, bord <= 0.47 { c = (252, 252, 250) }
+                // Chevrons : le liseré sur le tiers de chaque côté près des coins de `coins`, comme en jeu.
+                let ddx = fx - Double(cx), ddy = fy - Double(cy)
+                if let chevrons, (cx, cy) == chevrons.case, bord > 0.38, bord <= 0.47, min(abs(ddx), abs(ddy)) > 0.2,
+                   chevrons.coins.contains(Coin(dx: ddx, dy: ddy)) { c = (252, 252, 250) }
                 let i = (py * largeur + px) * 4
                 pixels[i] = c.0; pixels[i + 1] = c.1; pixels[i + 2] = c.2; pixels[i + 3] = 255
             }
         }
         return ImageRVB(width: largeur, height: hauteur, pixels: pixels)
+    }
+
+    /// Un coin du losange, repéré par le signe des écarts au centre en cases.
+    enum Coin: Hashable {
+        case haut, droite, bas, gauche
+
+        init(dx: Double, dy: Double) {
+            switch (dx > 0, dy > 0) {
+            case (false, false): self = .haut
+            case (true, false): self = .droite
+            case (true, true): self = .bas
+            case (false, true): self = .gauche
+            }
+        }
+    }
+
+    @Test("La case active marquée de chevrons aux coins, trois cachés par le perso", arguments: [
+        Set<Coin>([.droite]), [.bas], [.droite, .bas], [.haut, .droite, .bas, .gauche]
+    ])
+    func chevrons(coins: Set<Coin>) throws {
+        let centre = CGPoint(x: 431.3, y: 257.8)
+        let image = Self.plateau(a: 32, centre: centre, chevrons: ((2, -1), coins))
+        let g = try #require(PlateauCombat.grille(image))
+        let position = try #require(PlateauCombat.caseActive(image, grille: g))
+        let p = GrilleIso.projeter(position.x, position.y, a: CGFloat(g.a), centre: g.centre)
+        let attendu = GrilleIso.projeter(2, -1, a: 32, centre: centre)
+        #expect(hypot(p.x - attendu.x, p.y - attendu.y) < 4)
     }
 
     /// Deux grilles valent la même si leurs cases coïncident : même `a`, et un
