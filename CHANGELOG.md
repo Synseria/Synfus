@@ -32,8 +32,9 @@ contenu (`Tools/notes-de-version.sh`), et `sh build.sh --publish` refuse une ver
 - **Comte Harebourg** : sa vie lue au survol ; **visée sur le plateau** (menu « ⋯ » de son panneau,
   allumée par défaut) : sort préparé et case à portée, la case où retombe le sort, en rouge s'il part
   hors de la zone. Plateau et case du perso sont lus seuls, rien à calibrer ; la case du perso suit
-  ses déplacements, sans la confondre avec la case visée par un sort (plateau relevé huit fois par seconde ;
-  elle n'est jamais cherchée sort armé ; Diagnostic ▸ Visée mesure relevés, captures et délai du pivot,
+  ses déplacements, retrouvée aux chevrons blancs de ses coins même quand le perso en cache trois, et
+  sans la confondre avec la case visée par un sort, sort armé compris (plateau relevé huit fois par seconde ;
+  Diagnostic ▸ Visée mesure relevés, captures et délai du pivot,
   et chaque case du perso trouvée garde sa capture dans `~/Library/Logs/Synfus/Visee`).
 
 ### Améliorations

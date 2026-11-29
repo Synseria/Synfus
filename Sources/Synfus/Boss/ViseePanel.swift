@@ -168,6 +168,8 @@ final class ViseePanel: ObservableObject {
         var trouvee: GrilleIso?
         /// Le centre de la case cernée de blanc, en fractions du contenu.
         var pivot: CGPoint?
+        /// Le centre de la case marquée de chevrons purs, sans liseré plein : sûre sort armé.
+        var chevron: CGPoint?
         /// Les cases mesurées, sur la grille employée (`trouvee` ou la connue).
         var signatures: [GrilleIso.Case: PorteeSort.Signature] = [:]
     }
@@ -274,14 +276,16 @@ final class ViseePanel: ObservableObject {
             persoPivot = perso
         }
         let contour = lu.pivot.map { grille.caseSous(fraction: $0, contenu: cible.contenu.size) }
+        let chevron = lu.chevron.map { grille.caseSous(fraction: $0, contenu: cible.contenu.size) }
         let avantPivot = AideBoss.shared.visee.lanceur(perso)
-        if let position = pivotVu.lu(contour: contour, pivot: avantPivot, sortArme: portee.sortPrepare) {
+        if let position = pivotVu.lu(contour: contour, chevron: chevron, pivot: avantPivot, sortArme: portee.sortPrepare) {
             //Case confirmée : le pivot y va, la capture qui l'a décidé gardée pour le diagnostic
             AideBoss.shared.marquer(position, perso: perso)
             DiagnosticVisee.shared.pivotTrouve()
             let survolees = PlateauCombat.casesSousLeTrajet(trajet.map { CGPoint(x: $0.x * taille.width, y: $0.y * taille.height) },
                                                             grille: grille.enPixels(image: taille))
             let constat = "\(perso) tour \(tour.map(String.init) ?? "?") : pivot \(Self.texte(avantPivot)) → \(Self.texte(position)), "
+                + "sort \(portee.sortPrepare ? "armé" : "non armé"), "
                 + "cases survolées \(survolees.map(Self.texte).sorted().joined(separator: " "))"
             Task.detached(priority: .utility) { DiagnosticVisee.garder(capture, constat: constat) }
         }
@@ -311,10 +315,12 @@ final class ViseePanel: ObservableObject {
         let enPixels = grille.enPixels(image: CGSize(width: w, height: h))
         lu.signatures = PorteeSort.mesurer(image, grille: enPixels)
         let trajet = pointeur.map { CGPoint(x: $0.x * w, y: $0.y * h) }
-        if let (x, y) = PlateauCombat.caseActive(image, grille: enPixels, pointeur: trajet) {
-            let p = GrilleIso.projeter(x, y, a: CGFloat(enPixels.a), centre: enPixels.centre)
-            lu.pivot = CGPoint(x: p.x / w, y: p.y / h)
+        func centre(_ position: (x: Int, y: Int)) -> CGPoint {
+            let p = GrilleIso.projeter(position.x, position.y, a: CGFloat(enPixels.a), centre: enPixels.centre)
+            return CGPoint(x: p.x / w, y: p.y / h)
         }
+        lu.pivot = PlateauCombat.caseActive(image, grille: enPixels, pointeur: trajet).map(centre)
+        lu.chevron = PlateauCombat.caseActive(image, grille: enPixels, pointeur: trajet, chevronsSeuls: true).map(centre)
         return lu
     }
 

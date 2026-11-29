@@ -122,8 +122,10 @@ struct RealCaptureTests {
         let grille = try #require(PlateauCombat.grille(image))
         let active = PlateauCombat.caseActive(image, grille: grille)
         let centre = active.map { GrilleIso.projeter($0.x, $0.y, a: CGFloat(grille.a), centre: grille.centre) }
+        let chevron = PlateauCombat.caseActive(image, grille: grille, chevronsSeuls: true)
+            .map { GrilleIso.projeter($0.x, $0.y, a: CGFloat(grille.a), centre: grille.centre) }
         Sortie.dire("image \(image.width) × \(image.height) : a = \(grille.a) px (\(grille.a / Double(image.height)) de la hauteur), "
-                    + "centre \(grille.centre), case active \(centre.map { "\($0)" } ?? "—")")
+                    + "centre \(grille.centre), case active \(centre.map { "\($0)" } ?? "—"), chevrons seuls \(chevron.map { "\($0)" } ?? "—")")
         if let attendu = env["SYNFUS_PLATEAU_A"].flatMap(Double.init) {
             #expect(abs(grille.a / Double(image.height) / attendu - 1) < 0.03)
         }
