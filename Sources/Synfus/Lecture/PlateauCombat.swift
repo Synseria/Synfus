@@ -374,3 +374,14 @@ enum PlateauCombat {
         min(p.r, p.v, p.b) >= 205 && max(p.r, p.v, p.b) - min(p.r, p.v, p.b) <= 35
     }
 }
+
+extension GrilleIso {
+    /**
+     * Grille en pixels d'une image de cette taille - L'inverse de `PlateauCombat.Grille.enFractions`
+     */
+    func enPixels(image: CGSize) -> PlateauCombat.Grille {
+        //Demi-largeur à l'échelle de la hauteur, origine à celle de l'image
+        PlateauCombat.Grille(a: demiLargeur * Double(image.height),
+                             centre: CGPoint(x: origine.x * image.width, y: origine.y * image.height))
+    }
+}

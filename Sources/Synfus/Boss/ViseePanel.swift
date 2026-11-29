@@ -274,10 +274,16 @@ final class ViseePanel: ObservableObject {
             persoPivot = perso
         }
         let contour = lu.pivot.map { grille.caseSous(fraction: $0, contenu: cible.contenu.size) }
-        if let position = pivotVu.lu(contour: contour, pivot: AideBoss.shared.visee.lanceur(perso)) {
-            //Case confirmée : le pivot y va
+        let avantPivot = AideBoss.shared.visee.lanceur(perso)
+        if let position = pivotVu.lu(contour: contour, pivot: avantPivot, sortArme: portee.sortPrepare) {
+            //Case confirmée : le pivot y va, la capture qui l'a décidé gardée pour le diagnostic
             AideBoss.shared.marquer(position, perso: perso)
             DiagnosticVisee.shared.pivotTrouve()
+            let survolees = PlateauCombat.casesSousLeTrajet(trajet.map { CGPoint(x: $0.x * taille.width, y: $0.y * taille.height) },
+                                                            grille: grille.enPixels(image: taille))
+            let constat = "\(perso) tour \(tour.map(String.init) ?? "?") : pivot \(Self.texte(avantPivot)) → \(Self.texte(position)), "
+                + "cases survolées \(survolees.map(Self.texte).sorted().joined(separator: " "))"
+            Task.detached(priority: .utility) { DiagnosticVisee.garder(capture, constat: constat) }
         }
 
         //Dessin revu sans attendre la veille
@@ -302,8 +308,7 @@ final class ViseePanel: ObservableObject {
         } else {
             return lu
         }
-        let enPixels = PlateauCombat.Grille(a: grille.demiLargeur * Double(h),
-                                            centre: CGPoint(x: grille.origine.x * w, y: grille.origine.y * h))
+        let enPixels = grille.enPixels(image: CGSize(width: w, height: h))
         lu.signatures = PorteeSort.mesurer(image, grille: enPixels)
         let trajet = pointeur.map { CGPoint(x: $0.x * w, y: $0.y * h) }
         if let (x, y) = PlateauCombat.caseActive(image, grille: enPixels, pointeur: trajet) {
@@ -311,6 +316,17 @@ final class ViseePanel: ObservableObject {
             lu.pivot = CGPoint(x: p.x / w, y: p.y / h)
         }
         return lu
+    }
+
+    /**
+     * Case en texte - `(x, y)`, ou un tiret sans case, pour la trace du pivot
+     */
+    private static func texte(_ position: GrilleIso.Case?) -> String {
+        //Tiret sans case
+        guard let position else { return "–" }
+
+        //Retour des coordonnées
+        return "(\(position.x), \(position.y))"
     }
 
     // MARK: - Dessin
@@ -411,6 +427,48 @@ final class DiagnosticVisee: ObservableObject {
 
         //Délai depuis le début du tour
         mesures.delaiPivot = Date().timeIntervalSince(tour.debut)
+    }
+
+    /** `~/Library/Logs/Synfus/Visee` : les captures qui ont déplacé un pivot, visuels du jeu hors du dépôt **/
+    nonisolated static let dossierTraces = FileManager.default.homeDirectoryForCurrentUser
+        .appending(path: "Library/Logs/Synfus/Visee", directoryHint: .isDirectory)
+    /** Captures gardées : les plus récentes **/
+    nonisolated static let tracesGardees = 12
+
+    /**
+     * Trace d'un pivot déplacé par un relevé - La capture lue et son constat, les plus anciennes effacées
+     *
+     * De quoi rejouer la détection sur ce que Synfus a vu, sans le calque :
+     * `pivots.log` porte une ligne par capture, sous le même horodatage.
+     */
+    nonisolated static func garder(_ capture: CGImage, constat: String) {
+        //Dossier et horodatage
+        let gestionnaire = FileManager.default
+        guard (try? gestionnaire.createDirectory(at: dossierTraces, withIntermediateDirectories: true)) != nil,
+              let donnees = CapturesCalibrage.png(capture) else { return }
+        let horodatage = Date().formatted(.iso8601.year().month().day().time(includingFractionalSeconds: true)
+            .dateSeparator(.omitted).timeSeparator(.omitted))
+
+        //Capture, puis sa ligne au journal
+        try? donnees.write(to: dossierTraces.appending(path: "pivot-\(horodatage).png"), options: .atomic)
+        let ligne = Data("\(horodatage) \(constat)\n".utf8)
+        let journal = dossierTraces.appending(path: "pivots.log")
+        if let poignee = try? FileHandle(forWritingTo: journal) {
+            //Ajout en fin de journal
+            _ = try? poignee.seekToEnd()
+            try? poignee.write(contentsOf: ligne)
+            try? poignee.close()
+        } else {
+            //Premier constat : journal créé
+            try? ligne.write(to: journal, options: .atomic)
+        }
+
+        //Captures au-delà des plus récentes effacées
+        let captures = ((try? gestionnaire.contentsOfDirectory(atPath: dossierTraces.path)) ?? [])
+            .filter { $0.hasPrefix("pivot-") && $0.hasSuffix(".png") }.sorted()
+        for ancienne in captures.dropLast(tracesGardees) {
+            try? gestionnaire.removeItem(at: dossierTraces.appending(path: ancienne))
+        }
     }
 
     /**
