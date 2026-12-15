@@ -119,6 +119,20 @@ struct BlocsDiagnostic: View {
 
     private var attentionProbeSection: some View {
         Bloc(L("diagnostic.attention"), aide: L("diagnostic.attention.aide")) {
+            texteCode(attention.sourceMacOS ? L("diagnostic.attention.source.macos") : L("diagnostic.attention.source.dock"))
+                .rangee()
+            if attention.sourceMacOS, attention.macOSMuet {
+                Label(L("diagnostic.attention.macosMuet"), systemImage: "exclamationmark.triangle")
+                    .font(Jetons.typoMeta.font)
+                    .foregroundStyle(Color.jeton(\.avertissement))
+                    .rangee()
+            }
+            if attention.sourceMacOS, attention.decalageDock {
+                Label(L("diagnostic.attention.decalage"), systemImage: "exclamationmark.triangle")
+                    .font(Jetons.typoMeta.font)
+                    .foregroundStyle(Color.jeton(\.avertissement))
+                    .rangee()
+            }
             if !attention.pairing.isEmpty {
                 VStack(alignment: .leading, spacing: Jetons.espace1) {
                     Text(L("diagnostic.attention.appariement")).font(Jetons.typoMicro.font)

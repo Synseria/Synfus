@@ -1,15 +1,28 @@
 ---
 name: attention-dock
-description: Détection d'un perso qui réclame l'attention par le rebond de son icône dans le Dock — géométrie AX du Dock, BounceDetector, cache de structure, appariement icône ↔ processus ↔ perso. Charger avant de toucher Attention/ (AttentionWatcher, BounceDetector, DockInspector, DockGeometryReader, DockPairing, AttentionProbe), le passage automatique ou le Diagnostic d'attention.
+description: Détection d'un perso qui réclame l'attention — demande lue chez macOS (LaunchServices), rebond de son icône dans le Dock en témoin ou en repli — géométrie AX du Dock, BounceDetector, cache de structure, appariement icône ↔ processus ↔ perso. Charger avant de toucher Attention/ (AttentionWatcher, DemandesAttention, BounceDetector, DockInspector, DockGeometryReader, DockPairing, AttentionProbe), le passage automatique ou le Diagnostic d'attention.
 user-invocable: false
 ---
 
 # Détection d'attention
 
-Aucune API publique ne dit qu'une *autre* app réclame l'attention : `AttentionWatcher`
-observe la géométrie AX des icônes du Dock (`DockInspector`), cinq fois par seconde au calme, dix
-dès qu'une icône est montée sans conclure (`BounceDetector.suspect`, `cadence`) — un saut reste
-~0,4 s au-dessus du seuil, deux relevés à 5 Hz.
+Aucune API publique ne dit qu'une *autre* app réclame l'attention : `AttentionWatcher` lit la
+demande chez macOS quand il le peut (ci-dessous), et observe toujours la géométrie AX des icônes
+du Dock (`DockInspector`), cinq fois par seconde au calme, dix dès qu'une icône est montée sans
+conclure (`BounceDetector.suspect`, `cadence`) — un saut reste ~0,4 s au-dessus du seuil, deux
+relevés à 5 Hz.
+
+## Source macOS — `DemandesAttention`
+
+- `requestUserAttention` lève `LSWantsAttention` chez LaunchServices, qui diffuse
+  `wantsAttentionChanged` (`man lsappinfo`) au Dock ; on s'y abonne aussi, avec une sonde à 5 Hz
+  en filet. API privées par `dlsym` : un symbole absent ou un abonnement refusé laisse `actif` à
+  faux, et le Dock détecte seul.
+- Écoute active, un saut au Dock n'est qu'un **témoin**, comparé aux demandes de *son* processus
+  (« décalé » au Diagnostic) ; des sauts sans demande autour (3, ou 2 si macOS n'a jamais rien
+  signalé) lui rendent la main. Délai de garde par pid, posé après la décision : 1,5 s pour
+  macOS, 4 s pour le Dock. Un client que l'utilisateur active lui-même (`frontmostPID`) éteint
+  ses alertes. Journal : `log show`, catégorie `attention`.
 
 ## Décision — `Sources/Synfus/Attention/BounceDetector.swift`
 
@@ -38,7 +51,7 @@ dès qu'une icône est montée sans conclure (`BounceDetector.suspect`, `cadence
   réglages : sur `AttentionWatcher`, il réévaluerait la barre, qui n'a besoin que
   d'`alerting`, à chaque mouvement du Dock. Chaînes recomposées seulement si le relevé change.
 - Le minuteur ne tourne que s'il y a un perso et que l'action n'est pas « Ignorer »
-  (`AttentionAction.veilleLeDock`) ; désarmé, le détecteur repart de zéro.
+  (`AttentionAction.veilleLeDock`) ; désarmé, le détecteur repart de zéro et la sonde s'arrête.
   Questions au Dock bornées à 0,25 s ; un relevé vide alors que des clients vivent est ignoré.
 
 ## Appariement — une hypothèse, exposée au Diagnostic

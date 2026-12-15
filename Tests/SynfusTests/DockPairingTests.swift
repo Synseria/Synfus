@@ -73,6 +73,16 @@ struct DockPairingTests {
                 == [10, 20, 5])
     }
 
+    @Test("Le drapeau LaunchServices : seul le passage à vrai est une demande")
+    func demandeLaunchServices() {
+        let cle = "LSWantsAttention"
+        #expect(DemandesAttention.demandeCommence(info: [cle: true, "LSPreviousValue": false], cle: cle))
+        #expect(DemandesAttention.demandeCommence(info: [cle: true], cle: cle))
+        #expect(!DemandesAttention.demandeCommence(info: [cle: false, "LSPreviousValue": true], cle: cle))
+        #expect(!DemandesAttention.demandeCommence(info: [cle: true, "LSPreviousValue": true], cle: cle))
+        #expect(!DemandesAttention.demandeCommence(info: ["ChangeCount": 3], cle: cle))
+    }
+
     @Test("Plus d'icônes que de processus : l'appariement se dit douteux")
     func appariementDouteux() {
         #expect(!DockPairing.fiable(nombreIcones: 4, pidsVivants: [10, 20, 30]))

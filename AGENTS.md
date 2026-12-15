@@ -111,7 +111,7 @@ nouveau fichier va dans le dossier de son domaine ; un fichier sans domaine en a
 | `Almanax/` | La vue « Almanax » de la palette (aujourd'hui et six jours) : `Almanax` (pur : jours de Paris, semaine, réponse de DofusDB, cache disque des jours), `NavigationAlmanax` (pur : flèches), `AlmanaxStore` (lu à l'entrée de la vue), `AlmanaxSemaineVue` |
 | `Boss/` | Aide aux boss : `Boss` (pur : Kimbo, Toxoliath, Ilyzaelle, Tal Kasha, `SessionBoss`), `Harebourg`, `SuiviConfusion` (purs : confusion du Comte, vie et canal combat lus), `ToursCombat` (pur : tour du combat), `AideBoss`, `BossPanel` (panneau jamais key, montré devant Dofus), `BossVue` (+ `HarebourgVue`, `VuesBoss`, `SectionBoss` : section qui défile sous un plafond, tour à côté de sa consigne) |
 | `Chasse/` | Chasse au trésor : `IndicesChasse`, `EtapeChasse` (purs), `ChasseDofusDB` (indices et rayons `x,y,direction` en cache disque, étape à la demande), `Chasses` (une instance de `ChasseModele` par perso, celle du perso devant est montrée), `ChassePanel` (panneau key sans activer Synfus), `ChasseVue` |
-| `Attention/` | Rebond du Dock : `BounceDetector`, `DockPairing` (purs), `DockInspector`, `DockGeometryReader`, `AttentionWatcher`, `AttentionProbe` |
+| `Attention/` | Appels d'attention : `DemandesAttention` (demandes lues chez macOS, LaunchServices), rebond du Dock en témoin ou en repli : `BounceDetector`, `DockPairing` (purs), `DockInspector`, `DockGeometryReader`, `AttentionWatcher`, `AttentionProbe` |
 | `Raccourcis/` | Raccourcis Carbon, enregistreur, conflits, enchaînement au clic |
 | `Rangement/` | `LayoutComputer` (pur), `AgencementPrincipal` (pur : le grand suit la bascule de Synfus), `WindowArranger` |
 | `Apercus/` | Captures ScreenCaptureKit, panneau d'aperçu |
@@ -127,7 +127,7 @@ nouveau fichier va dans le dossier de son domaine ; un fichier sans domaine en a
 | Skill | Charger avant de toucher |
 | --- | --- |
 | `inventaire-clients` | découverte des persos, inventaire AX, dormants, ordre et slots, équipes (modèle), invitations |
-| `attention-dock` | détection du rebond, appariement Dock ↔ persos |
+| `attention-dock` | demandes d'attention lues chez macOS, détection du rebond, appariement Dock ↔ persos |
 | `raccourcis` | raccourcis globaux, défauts, enregistreur, fn-clic, signal de bascule, rotation |
 | `lecture-ocr` | lecture de la position et du combat |
 | `aide-boss` | aide aux boss (Comte Harebourg), lecture de la vie et du canal combat |

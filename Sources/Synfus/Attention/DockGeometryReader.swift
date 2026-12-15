@@ -111,7 +111,30 @@ final class AttentionDiagnostics: ObservableObject {
     /// se vérifier d'un coup d'œil.
     @Published private(set) var dockReading: String?
 
+    /// Les demandes d'attention sont lues chez macOS (LaunchServices, `DemandesAttention`), et le
+    /// saut au Dock n'est qu'un témoin. Faux : détection par le Dock seule.
+    @Published private(set) var sourceMacOS = false
+    /// Un saut vu au Dock a désigné un autre processus que celui qui venait de le demander à
+    /// macOS : l'appariement du Dock est décalé (sans effet tant que macOS fait foi). Levé
+    /// jusqu'au prochain désarmement.
+    @Published private(set) var decalageDock = false
+    /// Des sauts au Dock sans aucune demande de macOS : la source macOS s'est tue, le Dock a
+    /// repris la main.
+    @Published private(set) var macOSMuet = false
+
     private init() {}
+
+    func update(sourceMacOS active: Bool) {
+        if active != sourceMacOS { sourceMacOS = active }
+    }
+
+    func update(decalageDock decale: Bool) {
+        if decale != decalageDock { decalageDock = decale }
+    }
+
+    func update(macOSMuet muet: Bool) {
+        if muet != macOSMuet { macOSMuet = muet }
+    }
 
     func update(pairing paired: [Pair]) {
         if paired != pairing { pairing = paired }
