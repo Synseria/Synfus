@@ -192,8 +192,13 @@ final class WindowManager: ObservableObject {
         for note in [NSWorkspace.didLaunchApplicationNotification,
                      NSWorkspace.didTerminateApplicationNotification] {
             // swiftlint:disable:next discarded_notification_center_observer - singleton, observé toute la vie de l'app
-            center.addObserver(forName: note, object: nil, queue: .main) { [weak self] _ in
+            center.addObserver(forName: note, object: nil, queue: .main) { [weak self] notification in
+                let pid = (notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?
+                    .processIdentifier
                 MainActor.assumeIsolated {
+                    // Un pid qui naît ou meurt pourra désigner une autre app : son
+                    // verdict « bundle Dofus » ne vaut plus.
+                    if let pid { DofusProcesses.oublier(pid: pid) }
                     self?.refreshSoon()
                     self?.visibiliteARevoir(true)
                 }

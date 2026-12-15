@@ -22,6 +22,9 @@ extensions `+PremierPlan`, `+Effectif`, `+Focus`, `+Fermeture`.
 - L'icône du Dock ne distingue rien : tous les clients partagent `Dofus.app`. Un processus
   Dofus se reconnaît par `DofusProcesses` (`AccessibilityReader.swift`) : bundle ID **et**
   signature Developer ID d'Ankama (`SignatureAnkama`, équipe `L4YZ8TZY95`, verdict gardé par pid).
+  Le verdict du bundle ID est gardé par pid lui aussi : `bundleIdentifier` est un aller-retour
+  synchrone avec launchservicesd, pour chaque app lancée à chaque inventaire. Il s'oublie quand le
+  pid quitte la liste ou à son lancement / sa fin (`DofusProcesses.oublier`).
 - Identité : `slotKey` = `"<pid>#<index de fenêtre>"`. Tri selon `Preferences.characterOrder`
   (des noms) ; un perso absent est sauté, les slots restent stables. `resort()` retrie sans
   inventaire, avec le même comparateur (`ClientOrderTests`).
