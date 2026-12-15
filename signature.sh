@@ -47,7 +47,12 @@ else
 fi
 
 # signer <chemin> <identifiant> [--deep]
+#
+# Runtime durci (--options runtime) : macOS refuse d'injecter une bibliothèque dans
+# Synfus (DYLD_INSERT_LIBRARIES…), si bien qu'aucun autre programme ne peut s'y glisser
+# pour emprunter ses autorisations Accessibilité et Enregistrement de l'écran. L'app ne
+# demande aucune exception (entitlement) : ni JIT, ni bibliothèque hors du système.
 signer() {
     local chemin="$1" identifiant="$2"; shift 2
-    codesign --force "$@" --sign "${IDENTITE_SIGNATURE:--}" --identifier "$identifiant" "$chemin"
+    codesign --force --options runtime "$@" --sign "${IDENTITE_SIGNATURE:--}" --identifier "$identifiant" "$chemin"
 }
