@@ -356,7 +356,7 @@ struct BarView: View {
                           touche: Self.toucheDuPerso(index: index, raccourcis: prefs.hotKeys),
                           affichage: affichage, survole: survolChip == client.slotKey)
                 .overlay { if alerting { AlertPulse() } }
-                .overlay { if manager.basculeSignalee == client.slotKey { SwitchBlink() } }
+                .overlay { if manager.basculeSignalee == client.slotKey { SwitchBlink().id(manager.generationSignal) } }
                 // L'état de combat lu à l'écran : contour rose et décompte quand
                 // c'est son tour, une épée quand il est en combat.
                 .overlay(alignment: .topTrailing) {

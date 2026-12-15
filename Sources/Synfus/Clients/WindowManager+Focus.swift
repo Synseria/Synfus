@@ -86,6 +86,7 @@ extension WindowManager {
     /// bascule suivante reprend le signal à son compte : une seule pastille
     /// clignote à la fois, celle où l'on est.
     private func signalerBascule(_ client: DofusClient) {
+        generationSignal &+= 1
         basculeSignalee = client.slotKey
         finSignal?.cancel()
         let item = DispatchWorkItem {

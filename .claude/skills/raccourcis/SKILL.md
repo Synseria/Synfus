@@ -59,8 +59,9 @@ user-invocable: false
 ## Signal de bascule et rotation
 
 - Chaque bascule par `focus()` fait clignoter la pastille atteinte dans la barre
-  (`WindowManager.basculeSignalee`, `SwitchBlink`) ; rien ne se pose sur le jeu. Le clic sur
-  une pastille passe `signaler: false`. Réglage `signalerBascule`.
+  (`WindowManager.basculeSignalee`, `SwitchBlink` : trois battements puis un contour fixe ;
+  `generationSignal` le refait battre à une nouvelle bascule vers la même pastille) ; rien ne
+  se pose sur le jeu. Le clic sur une pastille passe `signaler: false`. Réglage `signalerBascule`.
 - `focus()` fait aussi suivre le grand d'un « Un grand + vignettes » en cours
   (`WindowArranger.suivreBascule`, skill `interface-barre` › rangement) : toute bascule de
   Synfus passe par lui, jamais un clic sur une fenêtre.

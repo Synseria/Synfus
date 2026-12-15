@@ -30,6 +30,9 @@ final class WindowManager: ObservableObject {
     /// La pastille qui clignote : le perso sur lequel Synfus vient de
     /// basculer, pendant `dureeSignal`. Cf. `SwitchBlink`.
     @Published var basculeSignalee: String?
+    /// Chaque signal de bascule : une nouvelle bascule vers la même pastille recrée son contour
+    /// (`SwitchBlink`), qui rebat au lieu de rester fixe.
+    @Published var generationSignal = 0
     var finSignal: DispatchWorkItem?
     static let dureeSignal: TimeInterval = 1.5
 
