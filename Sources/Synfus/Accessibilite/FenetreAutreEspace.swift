@@ -48,7 +48,8 @@ enum FenetreAutreEspace {
     private static let essaisMax = 3
 
     /// Chaque bascule demandée par Synfus porte un numéro ; la vérification d'un geste dépassé ne
-    /// fait rien.
+    /// fait rien. `WindowArranger` s'en sert aussi pour savoir si l'utilisateur a basculé pendant
+    /// une séquence de plein écran.
     private(set) static var geste = 0
     static func nouveauGeste() -> Int {
         geste &+= 1

@@ -16,8 +16,9 @@ extension WindowManager {
 
     /// `signaler` : faire clignoter la pastille du perso atteint
     /// (`basculeSignalee`) si le réglage le veut. Faux quand le geste vient
-    /// de la pastille elle-même.
-    func focus(_ client: DofusClient, signaler: Bool = true) {
+    /// de la pastille elle-même. `compter` : noter le perso comme joué — faux
+    /// quand Synfus ne fait que traverser les clients (« Tout en plein écran »).
+    func focus(_ client: DofusClient, signaler: Bool = true, compter: Bool = true) {
         let reachable = isReachable(client)
         if signaler, prefs.signalerBascule, client.pid != frontmostPID {
             signalerBascule(client)
@@ -67,7 +68,7 @@ extension WindowManager {
         selfActivatedPID = frontmostPID == client.pid ? nil : client.pid
         setFrontmost(pid: client.pid, isDofus: true)
         AttentionWatcher.shared.clear(client)
-        UsageStore.shared.noterPersoJoue(client.name)
+        if compter { UsageStore.shared.noterPersoJoue(client.name) }
     }
 
     /// Désigne la pastille à faire clignoter, le temps de `dureeSignal`. Une
