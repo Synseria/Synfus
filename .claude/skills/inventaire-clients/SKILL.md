@@ -50,13 +50,18 @@ extensions `+PremierPlan`, `+Effectif`, `+Focus`, `+Fermeture`.
 - **Borne AX de 1 s** (`AXUIElementSetMessagingTimeout` sur l'élément système, posée dans
   `start()`) : par processus, elle vaut pour l'acteur. Ne pas l'allonger (l'acteur est série,
   tous les persos attendraient) ; ne pas la raccourcir pour un suspect (`fermeture-gel`).
-- `focus()` ne pose `kAXMain`/`kAXRaise` que s'il y a plusieurs fenêtres à départager.
+- `focus()` ne pose `kAXMain`/`kAXRaise` que s'il y a plusieurs fenêtres à départager, ou
+  pour afficher l'espace d'un client qui n'est pas à l'écran (`FenetreAutreEspace`, ci-dessous).
 
 ## Dormants
 
 - Un client dont l'espace plein écran est inactif rend `kAXWindows` **vide, sans erreur**.
-  `rememberedClients` (par pid) le garde affiché, atténué, cliquable : `activate()` sur le
-  processus suffit, son élément AX est périmé.
+  `rememberedClients` (par pid) le garde affiché, atténué, cliquable. Sur macOS 27, `activate()`
+  donne le clavier sans afficher son espace : `focus()` active, puis `FenetreAutreEspace` pose
+  `kAXMain` + `kAXRaise` sur la fenêtre (la mémorisée si c'en est une, sinon retrouvée par son
+  numéro, `_AXUIElementCreateWithRemoteToken` par `dlsym`). Décidé sur CGWindowList (affichée ou
+  non), pas sur `dormant` ; vérifié 0,7 s après et repris (3 essais) si macOS annule la bascule
+  en fin d'animation. Journal : `log show`, sous-système `fr.synseria.Synfus`, catégorie `bascule`.
 - `ClientMemory.withRemembered` (pur) ne ressuscite que les pids **silencieux** : un client
   revenu au login rend une fenêtre, le ressusciter montrerait un perso sorti du jeu ; et
   `consolidate` oublie sa mémoire (qui répond sans perso) — sinon il reviendrait dès qu'il se tait.

@@ -26,12 +26,22 @@ extension WindowManager {
             AccessibilityReader.unminimize(client.axWindow)
         }
 
-        // L'activation vient en premier : c'est elle, et non `AXRaise`, qui fait
-        // basculer macOS vers l'espace où vit la fenêtre quand le client est en
-        // plein écran. Dans l'ordre inverse, le raise s'appliquait à une fenêtre
-        // d'un autre espace et ne menait nulle part.
+        // L'activation vient en premier : elle donne le clavier au client. Sur macOS 27, elle
+        // n'affiche pas pour autant l'espace d'un client en plein écran ailleurs (avec ou sans
+        // l'option de Mission Control) : c'est `AXRaise` sur sa fenêtre qui fait le voyage
+        // (`FenetreAutreEspace`), une fois l'activation engagée. La décision se prend sur ce que
+        // le serveur de fenêtres affiche, pas sur l'état dormant de l'inventaire, qui peut avoir
+        // un relevé de retard quand on enchaîne vite. La bascule est ensuite vérifiée, et reprise
+        // si macOS l'a annulée en fin d'animation (`FenetreAutreEspace.suivre`). Un client gelé
+        // ou en cours de fermeture n'a que l'activation : chaque appel AX lui coûterait la borne.
+        let geste = FenetreAutreEspace.nouveauGeste()
+        let devantAvant = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        let affichee = FenetreAutreEspace.estAffichee(pid: client.pid)
         NSRunningApplication(processIdentifier: client.pid)?.activate()
         WindowArranger.shared.suivreBascule(vers: client)
+        if !unreachablePIDs.contains(client.pid) {
+            FenetreAutreEspace.suivre(client, geste: geste, devantAvant: devantAvant, raiseDabord: !affichee)
+        }
 
         // Les attributs AX ne servent qu'à départager plusieurs fenêtres d'un même
         // processus ; on les pose une fois la transition d'espace engagée — et
