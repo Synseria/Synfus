@@ -36,7 +36,11 @@ extensions `+PremierPlan`, `+Effectif`, `+Focus`, `+Fermeture`.
   `refreshSoon()` — une activation en émet deux. Le timer saute son tour si un inventaire
   date de moins d'1 s.
 - Bascule faite par Synfus : reconnue à `selfActivatedPID` ; l'inventaire attend 1 s
-  (`refreshSoon(after:)` garde l'échéance la plus tardive), le temps de la transition d'espace.
+  (`refreshSoon(after:)` garde l'échéance la plus tardive), le temps de la transition d'espace
+  — après la désactivation de l'app quittée aussi. Pendant cette seconde, désactivation et
+  inventaire laissent la barre sur la cible. En tout temps, une désactivation dont
+  `frontmostApplication` nomme l'app désactivée elle-même est ignorée : elle arrive souvent
+  **après** l'activation de la suivante, et cette réponse est périmée.
 - **Inventaire hors main, gestes sur main** — décision, pas oubli. `refresh()` ne lit rien :
   il compose une `InventoryRequest` pour `ClientInventoryEngine` (actor à exécuteur
   `DispatchSerialQueue`, aucun `await` dans `inventory(_:)` : un inventaire à la fois).

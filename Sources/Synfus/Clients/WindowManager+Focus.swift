@@ -19,12 +19,19 @@ extension WindowManager {
     /// de la pastille elle-même. `compter` : noter le perso comme joué — faux
     /// quand Synfus ne fait que traverser les clients (« Tout en plein écran »).
     func focus(_ client: DofusClient, signaler: Bool = true, compter: Bool = true) {
+        let debut = ProcessInfo.processInfo.systemUptime
+        basculeLanceeA = debut
+        basculeCible = client.pid
         let reachable = isReachable(client)
         if signaler, prefs.signalerBascule, client.pid != frontmostPID {
             signalerBascule(client)
         }
         if reachable {
-            AccessibilityReader.unminimize(client.axWindow)
+            // La question « réduite ? » attend la réponse du jeu, qui ne répond qu'entre deux
+            // images. Posée hors du fil principal, elle ne retarde ni l'activation ni la mise à
+            // jour de la barre.
+            let fenetre = client.axWindow
+            Task.detached(priority: .userInitiated) { AccessibilityReader.unminimize(fenetre) }
         }
 
         // L'activation vient en premier : elle donne le clavier au client. Sur macOS 27, elle
@@ -39,6 +46,7 @@ extension WindowManager {
         let devantAvant = NSWorkspace.shared.frontmostApplication?.processIdentifier
         let affichee = FenetreAutreEspace.estAffichee(pid: client.pid)
         NSRunningApplication(processIdentifier: client.pid)?.activate()
+        let activation = Int((ProcessInfo.processInfo.systemUptime - debut) * 1000)
         WindowArranger.shared.suivreBascule(vers: client)
         if !unreachablePIDs.contains(client.pid) {
             FenetreAutreEspace.suivre(client, geste: geste, devantAvant: devantAvant, raiseDabord: !affichee)
@@ -66,9 +74,12 @@ extension WindowManager {
         // aucune ne viendra, et le drapeau resterait collé jusqu'à une
         // activation extérieure qu'il ferait passer pour la nôtre.
         selfActivatedPID = frontmostPID == client.pid ? nil : client.pid
+        selfActivatedDepuis = Date()
         setFrontmost(pid: client.pid, isDofus: true)
         AttentionWatcher.shared.clear(client)
         if compter { UsageStore.shared.noterPersoJoue(client.name) }
+        let total = Int((ProcessInfo.processInfo.systemUptime - debut) * 1000)
+        Self.journalBascule.notice("pid \(client.pid, privacy: .public) : bascule demandée — activation à +\(activation, privacy: .public) ms, barre mise à jour à +\(total, privacy: .public) ms\(affichee ? "" : " (autre espace)", privacy: .public)")
     }
 
     /// Désigne la pastille à faire clignoter, le temps de `dureeSignal`. Une
