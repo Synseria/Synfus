@@ -33,7 +33,8 @@ Certains clients gèlent systématiquement à la fermeture. Fermer est une opér
   consécutives espacées de 5 s. Chaque abattage est consigné au Diagnostic ; bascule
   `killFrozenClients` (active par défaut).
 - Voie rapide : deux fois par seconde, `CrossSpaceTitles.affiches` (CGWindowList, sans
-  permission, non bloquable par un gelé) liste les fenêtres de jeu à l'écran. Une fenêtre qui
+  permission, non bloquable par un gelé) liste les fenêtres de jeu à l'écran de tous les vivants,
+  lecture faite hors du fil principal (`Task.detached`, une à la fois : `guetEnVol`). Une fenêtre qui
   disparaît sans changement d'espace (`VeilleFermeture`, pur, garde après
   `activeSpaceDidChange`) signale une fermeture probable : inventaire immédiat, et **une**
   sonde muette suffit (`requisFermeture`). Le soupçon s'éteint après 5 s ; une fenêtre réduite
