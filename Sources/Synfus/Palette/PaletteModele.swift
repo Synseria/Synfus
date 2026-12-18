@@ -659,6 +659,7 @@ final class PaletteModele: ObservableObject {
         let manager = WindowManager.shared
         let candidats = InvitationComposer.candidats(manager.effectif, chefPID: manager.frontmostPID)
         var contexte = ContextePalette()
+        contexte.forgemagieActive = prefs.forgemagieActive
         contexte.langue = L10n.courante.langue
         contexte.perso = LecteurEcran.shared.persoDevant
         contexte.position = LecteurEcran.shared.positionDuPersoDevant

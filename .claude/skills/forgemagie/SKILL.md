@@ -11,6 +11,10 @@ Synfus lit l'atelier et l'affiche ; il ne pose ni ne fusionne jamais une rune (C
 
 ## Invariants
 
+- `forgemagieActive` est éteint par défaut. Seule son activation dans En jeu ▸ Sur le jeu ▸
+  Fonctionnalités expérimentales donne accès au panneau (barre, menu et palette). Le désactiver
+  ferme le panneau et arrête la lecture sans perdre les objets épinglés.
+
 - **Poids** : `effectPowerRate` de DofusDB (`GET /effects`) est le poids par point, seule source
   (`CatalogueFM`, arrondi au millième : le flottant simple ferait dépasser 505 Vitalité du plafond).
   Poids d'une rune = puissance × poids par point ; son rang (simple, Pa, Ra) suit l'ordre des

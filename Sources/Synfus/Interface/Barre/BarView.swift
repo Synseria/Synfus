@@ -212,7 +212,7 @@ struct BarView: View {
                 chip(index: index, client: client)
             }
             separator
-            ForEach(BoutonBarre.affiches(sauf: prefs.boutonsMasques), id: \.self) { bouton in
+            ForEach(BoutonBarre.affiches(sauf: prefs.boutonsMasques, forgemagieActive: prefs.forgemagieActive), id: \.self) { bouton in
                 vue(de: bouton)
             }
         }

@@ -231,7 +231,7 @@ final class ViseePanel: ObservableObject {
 
         //Capture, pointeur après elle, puis lecture hors du fil principal, chronométrées
         let debut = Date()
-        guard let capture = await LecteurEcran.shared.imageDevant(region: .entiere) else { return }
+        guard let capture = await LecteurEcran.shared.imageDevant(region: .entiere), !Task.isCancelled else { return }
         let capturee = Date()
         let apres = cible?.pointeur()
         pointeurPrecedent = apres
@@ -239,6 +239,7 @@ final class ViseePanel: ObservableObject {
         let lu = await Task.detached(priority: .userInitiated) {
             Self.lirePlateau(capture, recaler: recaler, connue: connue, pointeur: trajet)
         }.value
+        guard !Task.isCancelled else { return }
         let taille = CGSize(width: capture.width, height: capture.height)
         DiagnosticVisee.shared.releve(perso: perso, tour: tour, capture: capturee.timeIntervalSince(debut),
                                       calcul: Date().timeIntervalSince(capturee), contour: lu.pivot != nil)

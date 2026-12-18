@@ -502,15 +502,24 @@ struct PreferencesTests {
         #expect(!relue(11).lirePosition && !relue(11).lireCombat)
     }
 
-    @Test("La visée du Comte, éteinte à l'ancien défaut, s'allume ; éteinte après, elle le reste")
-    func viseeAllumee() {
-        func relue(_ generation: Int) -> Preferences {
-            let ancien = #"{"characterOrder":[],"hotKeys":[],"barVisible":true,"showNumbers":true,"slotCount":5,"defaultsVersion":\#(generation),"harebourgVisee":false}"#
-            return Preferences.forTesting(store: StockageMemoire([Preferences.key: Data(ancien.utf8)]))
-        }
-        #expect(relue(11).harebourgVisee)
-        #expect(!relue(12).harebourgVisee)
-        #expect(Preferences.forTesting(store: StockageEnMemoire()).harebourgVisee)
+    @Test("Les aides expérimentales sont éteintes au départ et après la reprise de la visée automatique")
+    func aidesExperimentales() {
+        let neuves = Preferences.forTesting(store: StockageEnMemoire())
+        #expect(!neuves.harebourgVisee && !neuves.forgemagieActive)
+        let ancien = #"{"characterOrder":[],"hotKeys":[],"barVisible":true,"showNumbers":true,"slotCount":5,"defaultsVersion":12,"harebourgVisee":true}"#
+        let store = StockageMemoire([Preferences.key: Data(ancien.utf8)])
+        let prefs = Preferences.forTesting(store: store)
+        #expect(!prefs.harebourgVisee && !prefs.forgemagieActive)
+        prefs.marquerLanceurHotKey = HotKey(keyCode: 46, modifiers: 2048)
+        #expect(prefs.raccourciVisee == nil)
+        prefs.harebourgVisee = true
+        let relues = Preferences.forTesting(store: store)
+        #expect(relues.harebourgVisee && !relues.forgemagieActive)
+        #expect(relues.raccourciVisee == prefs.marquerLanceurHotKey)
+        relues.harebourgVisee = false
+        relues.forgemagieActive = true
+        let finales = Preferences.forTesting(store: store)
+        #expect(!finales.harebourgVisee && finales.forgemagieActive)
     }
 
     @Test("Une sauvegarde illisible ramène aux valeurs par défaut")
@@ -552,7 +561,7 @@ struct PreferencesTests {
      "boutonsMasques":["quetes","boss","chasse","palette"],"characterOrder":["Amarine","Nelo"],
      "chasseHotKey":{"keyCode":5,"modifiers":2048},
      "cycleNext":{"keyCode":122,"modifiers":0},"cyclePrevious":{"keyCode":120,"modifiers":0},
-     "defaultsVersion":12,"equipeSuivanteHotKey":{"keyCode":17,"modifiers":256},
+     "defaultsVersion":13,"forgemagieActive":false,"equipeSuivanteHotKey":{"keyCode":17,"modifiers":256},
      "etiquettes":{"1:-78,-41":"Fri 1"},"lieuxFavoris":["lieu:2738"],"pnjsFavoris":["pnj:6309"],
      "paletteHotKey":{"keyCode":47,"modifiers":256},"paletteRecents":["/zaap 5,7"],"paletteTri":"type",
      "paletteFrequentation":{"lieu:2738":{"dernier":12,"fois":3}},"quetesEpinglees":[18,42],"quetesEtape":{"18":2},
@@ -778,8 +787,8 @@ struct PreferencesTests {
         let attendu = """
         {"advanceModifier":"fn","advanceOnClick":false,"attentionAction":"highlight",
          "autoCenterBar":true,"barOnlyWithDofus":false,"panneauxSeulementDofus":true,"panneauxPlies":{},"barVisible":true,"bossChoisi":"harebourg",
-         "boutonsMasques":[],"characterOrder":[],"harebourgVisee":true,
-         "defaultsVersion":12,"equipes":[],"etiquettes":{},"hotKeys":[null],"inviteFormat":"/invite %nom","inviteGroupee":false,
+         "boutonsMasques":[],"characterOrder":[],"harebourgVisee":false,
+         "defaultsVersion":13,"forgemagieActive":false,"equipes":[],"etiquettes":{},"hotKeys":[null],"inviteFormat":"/invite %nom","inviteGroupee":false,
          "killFrozenClients":true,"lireCombat":true,"aideHuppermage":true,"lireCombatDerriere":false,"lirePosition":true,"menuBarIcon":"logo","iconeApp":{"motif":"oeuf","fond":"transparent"},"theme":{"teinte":260,"fond":{"accorde":{}},"suivreLeSysteme":true,"clarte":200,"clarteClaire":200,"clarteSombre":800},
          "reduirePersosInactifs":false,"showClasses":true,"showNumbers":true,"showPreviewOnHover":false,
          "signalerBascule":true,"zaapAuto":false,
@@ -1078,13 +1087,15 @@ extension PreferencesTests {
 extension PreferencesTests {
     @Test("Les boutons montrés gardent l'ordre de la barre")
     func boutonsAffiches() {
-        #expect(BoutonBarre.affiches(sauf: []) == BoutonBarre.allCases)
-        #expect(BoutonBarre.affiches(sauf: [.palette, .quetes])
+        #expect(!BoutonBarre.affiches(sauf: [], forgemagieActive: false).contains(.forgemagie))
+        #expect(!BoutonBarre.affiches(sauf: [.forgemagie], forgemagieActive: true).contains(.forgemagie))
+        #expect(BoutonBarre.affiches(sauf: [], forgemagieActive: true) == BoutonBarre.allCases)
+        #expect(BoutonBarre.affiches(sauf: [.palette, .quetes], forgemagieActive: true)
                 == [.boss, .chasse, .almanax, .forgemagie, .rangement, .passageAuto])
         // L'almanax suit la chasse et se montre d'office, même sur une sauvegarde d'avant lui.
-        let ordre = BoutonBarre.affiches(sauf: [])
+        let ordre = BoutonBarre.affiches(sauf: [], forgemagieActive: true)
         #expect(ordre.firstIndex(of: .almanax) == ordre.firstIndex(of: .chasse)! + 1)
-        #expect(BoutonBarre.affiches(sauf: [.almanax]) == BoutonBarre.allCases.filter { $0 != .almanax })
+        #expect(BoutonBarre.affiches(sauf: [.almanax], forgemagieActive: true) == BoutonBarre.allCases.filter { $0 != .almanax })
     }
 
     @Test("Chaque bouton a son dessin, et « map » reste à la page Carte")

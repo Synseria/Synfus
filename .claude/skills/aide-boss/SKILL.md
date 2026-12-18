@@ -39,7 +39,9 @@ Synfus lit l'écran et affiche ; viser et lancer restent au joueur (CGU : aucun 
 
 ## Visée sur le plateau — `ViseeHarebourg` (pur), `ViseePanel`
 
-- Réglage `harebourgVisee`, allumé par défaut (génération 12), un seul : En jeu ▸ Sur le jeu et l’entrée « Visée sur le plateau » du menu du titre du panneau (Comte seulement) l’écrivent. Le calque ne fait que dessiner : `CalqueSurJeu`
+- Réglage `harebourgVisee`, éteint par défaut. Activation uniquement dans En jeu ▸ Sur le jeu ▸
+  Fonctionnalités expérimentales. Le menu du Comte permet de le couper en combat.
+  Le calque ne fait que dessiner : `CalqueSurJeu`
   (commun avec la forgemagie), posé sur le contenu de la fenêtre du perso devant (`FenetreJeu`).
 - **Relevé du plateau** (`PlateauCombat`, `PorteeSort`, purs ; `ViseePanel.relever`, en boucle pendant
   le tour, 120 ms entre deux relevés ; en Release, conversion de l'image ~20 ms, grille, case active et

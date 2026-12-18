@@ -4,6 +4,14 @@ import Testing
 
 /// La recherche de la palette, sur la carte intégrée.
 struct RecherchePaletteTests {
+    @Test("La palette ne propose la forgemagie qu’après activation")
+    func forgemagie() {
+        var contexte = ContextePalette()
+        #expect(!RecherchePalette.divers(contexte).contains { $0.effet == .action(.forgemagie) })
+        contexte.forgemagieActive = true
+        #expect(RecherchePalette.divers(contexte).contains { $0.effet == .action(.forgemagie) })
+    }
+
 
     private func contexte(position: PositionCarte? = PositionCarte(x: -2, y: 0, zone: "Amakna"),
                           etiquettes: [String: String] = [:], favoris: Set<String> = []) -> ContextePalette {

@@ -50,7 +50,7 @@ struct BarreSettings: View {
 
     private var boutons: some View {
         Bloc {
-            ForEach(BoutonBarre.allCases, id: \.self) { bouton in
+            ForEach(BoutonBarre.affiches(sauf: [], forgemagieActive: prefs.forgemagieActive), id: \.self) { bouton in
                 LigneInterrupteur(titre: bouton.libelle, symbole: bouton.symbole, isOn: Binding(
                     get: { !prefs.boutonsMasques.contains(bouton) },
                     set: { prefs.montrer(bouton, $0) }

@@ -263,6 +263,7 @@ struct PersoPalette: Equatable, Sendable {
 
 /// Ce que la recherche doit savoir du monde, figé à l'ouverture.
 struct ContextePalette: Sendable {
+    var forgemagieActive = false
     var langue: Langue = .fr
     /// Le perso dont la position est celle-ci : d'où partent les trajets.
     var perso: String?
@@ -520,7 +521,7 @@ enum RecherchePalette {
     /// Les gestes et les dernières copies : ce que `tout` ajoute aux zaaps,
     /// lieux, quêtes et PNJ.
     static func divers(_ contexte: ContextePalette) -> [EntreePalette] {
-        let actions = ActionPalette.toutes.map {
+        let actions = ActionPalette.toutes.filter { $0 != .forgemagie || contexte.forgemagieActive }.map {
             EntreePalette(id: "action:\($0)", genre: .action, titre: $0.titre, effet: .action($0))
         }
         return actions + recents(contexte)

@@ -63,9 +63,18 @@ struct EnJeuSettings: View {
     private var surLeJeu: some View {
         Bloc(L("reglages.aidesDeCombat")) {
             LigneAutorisationSiManquante()
-            LigneInterrupteur(titre: L("boss.visee"), aide: L("boss.visee.aide"), isOn: $prefs.harebourgVisee)
             LigneInterrupteur(titre: L("lecture.aideHuppermage"), aide: L("lecture.aideHuppermage.aide"),
                               isOn: $prefs.aideHuppermage)
+        }
+        Bloc(L("reglages.experiences")) {
+            Text(L("reglages.experiences.avertissement")).foregroundStyle(Color.jeton(\.encre2)).rangee()
+            LigneInterrupteur(titre: L("forgemagie.titre"), aide: L("reglages.experiences.fm"),
+                              isOn: Binding(get: { prefs.forgemagieActive }, set: { active in
+                                  prefs.forgemagieActive = active
+                                  if !active, ForgemagiePanel.shared.ouvert { ForgemagiePanel.shared.fermer() }
+                              }))
+            LigneInterrupteur(titre: L("reglages.experiences.visee"), aide: L("boss.visee.aide"),
+                              isOn: $prefs.harebourgVisee)
         }
         Bloc(L("reglages.affichage")) {
             LigneInterrupteur(titre: L("barre.panneauxSeulementDofus"), aide: L("barre.panneauxSeulementDofus.aide"),

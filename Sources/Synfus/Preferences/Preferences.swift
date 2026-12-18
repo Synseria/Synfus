@@ -249,6 +249,9 @@ final class Preferences: ObservableObject {
     /// identifiant de quête : « Tout copier » ne redonne que le reste.
     @Published var quetesRessourcesCochees: [String: [Int]] = [:] { didSet { save() } }
 
+    /// Accès volontaire à l’assistant de forgemagie.
+    @Published var forgemagieActive = false { didSet { save() } }
+
     /// Les objets épinglés de la forgemagie et leurs cibles, le dernier épinglé en tête.
     @Published var objetsFM: [ObjetFMEpingle] = [] { didSet { save() } }
 
@@ -293,8 +296,8 @@ final class Preferences: ObservableObject {
     /// pointeur devient le pivot de la visée. Sans défaut.
     @Published var marquerLanceurHotKey: HotKey? { didSet { save() } }
 
-    /// Le calque de visée contre le Comte Harebourg (`ViseePanel`). Allumé par défaut (génération 12).
-    @Published var harebourgVisee: Bool = true { didSet { save() } }
+    /// Le calque de visée contre le Comte Harebourg (`ViseePanel`). Activation volontaire uniquement.
+    @Published var harebourgVisee: Bool = false { didSet { save() } }
 
     /// Le boss que montre le panneau d'aide.
     @Published var bossChoisi: CibleBoss = .special(.harebourg) { didSet { save() } }
@@ -411,7 +414,7 @@ final class Preferences: ObservableObject {
     /// reprise correspondante dans `adoptDefaults` — chaque fois que les défauts
     /// changent, sans quoi les installations existantes resteraient sur les
     /// anciens à jamais.
-    static let defaultsVersion = 12
+    static let defaultsVersion = 13
 
     /// Les défauts de la génération 1, ceux qu'une installation existante peut
     /// encore porter sans que l'utilisateur les ait choisis. Seules ces
@@ -501,8 +504,8 @@ final class Preferences: ObservableObject {
             if !lirePosition { lirePosition = true }
             if !lireCombat { lireCombat = true }
         }
-        // La visée du Comte, éteinte par défaut jusqu'à la génération 11 : à l'ancien défaut, elle s'allume.
-        if from < 12, !harebourgVisee { harebourgVisee = true }
+        // Une visée activée par défaut ne vaut pas accord pour une aide expérimentale.
+        if from < 13 { harebourgVisee = false }
         return true
     }
 
@@ -514,13 +517,15 @@ final class Preferences: ObservableObject {
         attentionAction = passageAuto ? .highlight : .focus
     }
 
+    var raccourciVisee: HotKey? { harebourgVisee ? marquerLanceurHotKey : nil }
+
     /// Tous les raccourcis globaux — ceux dont un doublon se signale, quel
     /// que soit l'onglet qui les règle.
     var raccourcisGlobaux: [HotKey?] {
         hotKeys + [
             cycleNext, cyclePrevious, toggleBar, previewHotKey, arrangeHotKey, sessionHotKey,
             equipeSuivanteHotKey, inviteHotKey, zaapHotKey, chasseHotKey, quetesHotKey, bossHotKey, paletteHotKey,
-            almanaxHotKey, toggleAutoFocus, marquerLanceurHotKey,
+            almanaxHotKey, toggleAutoFocus, raccourciVisee,
         ]
     }
 
@@ -632,6 +637,7 @@ final class Preferences: ObservableObject {
         .optionnel("quetesHotKey", \.quetesHotKey),
         .optionnel("almanaxHotKey", \.almanaxHotKey),
         .optionnel("marquerLanceurHotKey", \.marquerLanceurHotKey),
+        .facultatif("forgemagieActive", \.forgemagieActive),
         .facultatif("harebourgVisee", \.harebourgVisee),
         .facultatif("bossChoisi", \.bossChoisi),
         .optionnel("nomsBossChoisi", \.nomsBossChoisi),

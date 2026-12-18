@@ -53,6 +53,7 @@ final class ForgemagiePanel: NSObject, ObservableObject {
     private override init() { super.init() }
 
     func ouvrir() {
+        guard Preferences.shared.forgemagieActive else { return }
         ouvert = true
         impose = true
         ForgemagieModele.shared.demarrer()

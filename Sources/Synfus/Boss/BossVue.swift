@@ -104,11 +104,11 @@ struct BossVue: View {
             menu.addItem(item)
         }
         menu.addItem(.separator())
-        // Le même réglage que En jeu ▸ Sur le jeu : un seul, qui se coupe ici sans quitter le combat.
-        if choisi.special == .harebourg {
-            let visee = CibleMenu.shared.element(L("boss.visee")) { Preferences.shared.harebourgVisee.toggle() }
+        // La visée se coupe en combat, mais ne s'active que depuis les réglages expérimentaux.
+        if choisi.special == .harebourg, Preferences.shared.harebourgVisee {
+            let visee = CibleMenu.shared.element(L("boss.visee")) { Preferences.shared.harebourgVisee = false }
             visee.image = NSImage(systemSymbolName: "scope", accessibilityDescription: nil)
-            visee.state = Preferences.shared.harebourgVisee ? .on : .off
+            visee.state = .on
             menu.addItem(visee)
         }
         let nouveau = CibleMenu.shared.element(L("boss.nouveauCombat")) { AideBoss.shared.nouveauCombat() }

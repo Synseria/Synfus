@@ -11,8 +11,8 @@ enum BoutonBarre: String, CaseIterable, Sendable {
     case quetes, boss, chasse, almanax, forgemagie, rangement, palette, passageAuto
 
     /// Les boutons montrés, dans l'ordre de la barre.
-    static func affiches(sauf masques: Set<BoutonBarre>) -> [BoutonBarre] {
-        allCases.filter { !masques.contains($0) }
+    static func affiches(sauf masques: Set<BoutonBarre>, forgemagieActive: Bool) -> [BoutonBarre] {
+        allCases.filter { !masques.contains($0) && ($0 != .forgemagie || forgemagieActive) }
     }
 
     /// Le dessin de l'outil, le même dans la barre, le menu, les réglages et

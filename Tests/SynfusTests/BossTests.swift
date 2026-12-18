@@ -109,8 +109,9 @@ struct MenuBossTests {
         #expect(item.state == .on)
         _ = item.target?.perform(item.action, with: item)
         #expect(!prefs.harebourgVisee)
-        #expect(BossVue.menu().items.first { $0.title == L("boss.visee") }?.state == .off)
+        #expect(BossVue.menu().items.first { $0.title == L("boss.visee") } == nil)
 
+        prefs.harebourgVisee = true
         prefs.bossChoisi = .special(.kimbo)
         #expect(!BossVue.menu().items.contains { $0.title == L("boss.visee") })
     }
