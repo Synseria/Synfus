@@ -32,6 +32,8 @@ if [ ${#FILTRES[@]} -gt 0 ]; then
     ARGS=(--filter "$(IFS='|'; echo "${FILTRES[*]}")")
 fi
 
+bash Tests/signature.sh || exit 1
+
 LOG="$(mktemp "${TMPDIR:-/tmp}/Synfus-test.XXXXXX")"
 swift test ${ARGS[@]+"${ARGS[@]}"} ${BRUT[@]+"${BRUT[@]}"} >"$LOG" 2>&1
 RC=$?

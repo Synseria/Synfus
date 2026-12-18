@@ -70,8 +70,8 @@ SYNFUS_CAPTURE=~/Library/Logs/Synfus/captures/x.png sh test.sh RealCapture   # O
   Les captures de `docs/screenshots` (`SYNFUS_CAPTURES=$PWD/docs/screenshots sh test.sh
   CapturesTests`, à part, écran allumé) s'en passent d'office : `Ressources.visuelsDuJeu`.
 - **Identité TCC** : `signature.sh` choisit Developer ID, puis Apple Development de l'équipe
-  `339WUY8TXY`, puis tout autre Apple Development, puis « Synfus Dev »
-  (`Tools/make-signing-identity.sh`), puis ad hoc (CI). Changer d'identité ou de `BUNDLE_ID`
+  `339WUY8TXY`, puis tout autre Apple Development, puis ad hoc.
+  La distribution utilise toujours la signature ad hoc. Changer d'identité ou de `BUNDLE_ID`
   (`fr.synseria.Synfus`) fait réautoriser Accessibilité et enregistrement de l'écran ; le
   `BUNDLE_ID` nomme aussi le fichier de préférences.
 - **Tests sur la logique pure** : chaque décision testable a son fichier pur (`WindowTitle`,

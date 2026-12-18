@@ -222,15 +222,26 @@ sh test.sh                   # suite de tests (sh test.sh Rotation : filtrée)
   sans toucher aux réglages de la machine.
 - **Captures de cette page** : `SYNFUS_CAPTURES=$PWD/docs/screenshots sh test.sh CapturesTests` —
   les vues rendues hors écran sur des données d'exemple, sans aucun visuel du jeu.
-- **Signature** (`signature.sh`) : Developer ID, sinon Apple Development, sinon le certificat local
-  « Synfus Dev » (`Tools/make-signing-identity.sh`), sinon ad hoc — l'identité stable garde
-  l'autorisation Accessibilité d'un build à l'autre.
+- **Signature** (`signature.sh`) — Developer ID Application, puis Apple Development, sinon ad hoc.
+  Les versions distribuées sont toujours signées ad hoc. Un changement d’identité peut nécessiter
+  de réautoriser l’Accessibilité et l’enregistrement de l’écran.
 - **Icône** dessinée par le code (`Sources/Synfus/Marque/SynfusMark.swift`) ;
   `Tools/generate-app-icons.sh` régénère `Resources/Synfus.{icns,png}`.
 - **Traductions** : un fichier JSON par langue dans `Resources/Localisation/`, à corriger ou
   compléter d'une pull request.
 - **Publier** : `sh build.sh --publish X.Y.Z` depuis `main` propre — tests, tag, DMG arm64 et
   x86_64, release GitHub aux notes tirées de [`CHANGELOG.md`](CHANGELOG.md).
+
+### Si tu as créé un certificat « Synfus Dev »
+
+L’installation du DMG ne crée pas ce certificat. Si tu as utilisé l’ancien outil de développement,
+le changement de script laisse le certificat et sa clé dans ton trousseau. Vérifie les anciens builds
+qui en dépendent avant de retirer la confiance accordée pour la signature de code.
+
+Dans Trousseaux d’accès, ouvre le trousseau de session et vérifie que le certificat « Synfus Dev »
+est bien celui que tu as créé. Dans « Se fier », rétablis les réglages par défaut pour la signature
+de code. Si tu n’utilises plus cette identité, tu peux aussi retirer le certificat et sa clé privée
+après avoir vérifié qu’aucun autre projet ne les utilise.
 
 ## Licence
 
