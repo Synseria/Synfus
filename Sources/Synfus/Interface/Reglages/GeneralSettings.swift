@@ -48,6 +48,8 @@ struct GeneralSettings: View {
             Bloc(L("general.icones")) {
                 IconesReglables()
             }
+
+            AvanceDeGeneral()
         }
     }
 
@@ -75,5 +77,26 @@ struct GeneralSettings: View {
         }
         CopiableCommand(command: AppIntegrity.quarantineFix).rangee()
         CopiableCommand(command: AppIntegrity.resetCommand).rangee()
+    }
+}
+
+/// Le repli « Avancé » de Général, fermé tant qu'on n'y clique pas : les données du jeu et le diagnostic de
+/// ce que Synfus voit.
+private struct AvanceDeGeneral: View {
+    @State private var deplie = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Jetons.espace5) {
+            EnTeteRepliable(deplie: deplie, basculer: { deplie.toggle() }) {
+                Text(L("reglages.avance")).font(Jetons.typoTitreCarte.font)
+            }
+            .padding(.leading, Jetons.espace1)
+            if deplie {
+                Bloc { LigneDonneesDuJeu() }
+                Text(L("reglages.diagnostic")).font(Jetons.typoTitreCarte.font)
+                    .padding(.leading, Jetons.espace1)
+                BlocsDiagnostic()
+            }
+        }
     }
 }

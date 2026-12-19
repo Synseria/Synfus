@@ -97,7 +97,7 @@ struct BossTests {
 
 @MainActor
 struct MenuBossTests {
-    @Test("La visée se coupe dans le menu du titre, pour le Comte seulement ; c'est le réglage des Aides")
+    @Test("La visée se coupe dans le menu du titre, pour le Comte seulement ; c'est le réglage de En jeu")
     func viseeDansLeMenu() throws {
         let prefs = Preferences.shared
         let (visee, choisi) = (prefs.harebourgVisee, prefs.bossChoisi)

@@ -1,0 +1,134 @@
+[
+ {
+  "id": "R2-01",
+  "titre": "Le mixte : bandeau d'icônes gardé, sections listées à gauche",
+  "tache": "Je veux garder mes icônes en haut et voir, à gauche, tout ce que contient l'onglet où je suis.",
+  "constat": "reglages-fenetre.png : 9 onglets à plat, et sous le bandeau chaque page est une colonne centrée (≈ 58 % de la largeur) entre deux marges vides ; la marge gauche (≈ 235 pt sur 1 120) peut loger une liste sans rétrécir la colonne. `PageReglages` (SettingsComponents.swift:12) est à Synfus : la liste y tient sans toucher au socle. Général et Thème sont des pages du socle (`ReglagesGeneraux`, `ReglagesDuTheme`). Côté panneaux, seul celui des quêtes a un « ⋯ » (QueteVue.swift:128) ; Boss a un menu de titre, Chasse, Forgemagie et la palette n'ont pas de « ⋯ » : à créer (R03).",
+  "capture": "reglages/sombre/reglages-fenetre.png",
+  "zone": {
+   "x": 0,
+   "y": 0,
+   "w": 100,
+   "h": 100
+  },
+  "avant": "Bandeau : Personnages · Barre · Raccourcis · Palette · Données · Aides · Lecture | Général · Thème. Sous le bandeau, une seule colonne qui défile, blocs empilés ; rien à gauche.",
+  "apres": "Bandeau (icône + titre) : Personnages `person.2.fill` · Barre `line.3.horizontal` · Raccourcis `keyboard.fill` · En jeu `gamecontroller.fill` (symbole nouveau dans le code ; à défaut `scope`, celui d'Aides) · Lieux `map.fill` | Général · Thème (inchangés). Dans la marge gauche de chaque onglet de Synfus, la liste de ses sections ; un clic montre CETTE section seule à droite (pages séparées), la dernière ouverte est retenue par onglet. « Avancé » est toujours la dernière entrée, sous un filet, en encre atténuée : c'est le repli de R01, fermé tant qu'on n'y clique pas. — Personnages : « Ordre et équipes » (la liste des persos, Connectés) · « Bascule » (Quand un personnage m'appelle, Enchaîner au clic, Clignoter à chaque bascule) · « Icônes des classes » (la grille de R11) · « Avancé » (Forcer à quitter un client gelé ; Dossier des icônes · Recharger). — Barre : « Affichage » (Afficher la barre, Seulement quand Dofus est devant, Raccourci de chaque personnage, Emblème de la classe, Réduire les personnages inactifs, Position · Recentrer, Aperçu au survol d'un personnage) · « Boutons » (un interrupteur par bouton). Pas d'Avancé : rien à y mettre. — Raccourcis : « Aller à un personnage » · « Naviguer » · « Panneaux » · « Copier » · « Fenêtres » ; « Rétablir » en tête de liste. — En jeu (ce qui n'a pas de panneau où se régler) : « Lecture et trajets » (bloc Lecture de l'écran : autorisation tant qu'elle manque, Position, Combat, Aussi les personnages derrière ; bloc Trajets : Ajouter le zaap à chaque /travel copié) · « Sur le jeu » (bloc Aides de combat : Visée du Comte Harebourg, Combinaisons de l'Huppermage ; bloc Affichage : Panneaux seulement devant Dofus, Vues des cartes) · « Avancé » (Zones de lecture + Détecter, état de la lecture et Zones lues ; Gain minimal, Zaap désigné par le jeu, Commandes entre zaap et trajet, Format de l'invitation). — Lieux : « Zaaps » · « Lieux » · « PNJ », le compte à droite de chaque entrée (« 39 / 45 ») : la liste de gauche REMPLACE le segment de R14, même choix, un seul champ de filtre. — Général : sans liste, le repli « Avancé » à chevron de R09/R10 (Diagnostic, Données du jeu) ; Thème : sans liste. Aucune entrée ne montre moins de trois lignes. Sortis de la fenêtre (R03) : les cinq interrupteurs des quêtes → « ⋯ » du panneau Quêtes ; Tri et Inviter tout le monde d'un coup → « ⋯ » de la palette ; la Visée est aussi dans le panneau du Comte (R2-05).",
+  "alternative": "Même bandeau, mêmes entrées, mais la liste de gauche est un sommaire : la page reste UNE colonne qui défile, un clic y fait défiler jusqu'au bloc et l'entrée du bloc visible se surligne. « Avancé » reste un repli à chevron en bas de page (R01 à la lettre) ; son entrée, la dernière, le déplie et y mène. Lieux garde alors le segment « Zaaps | Lieux | PNJ » de R14 et n'a pas de liste (trois longues listes ne s'empilent pas). Général peut recevoir le même sommaire, mais c'est le socle qui change (`CadreDesReglages`, coût commun aux apps).",
+  "gain": "Les trois verdicts tiennent ensemble : icônes en haut, 5 onglets par intention, liste « par type » à gauche. On voit tout le contenu d'un onglet sans défiler, « Avancé » a une place fixe et ne pèse plus sur les pages, la page Lieux n'a plus qu'une liste à l'écran. Rien ne change dans le socle.",
+  "effort": "L",
+  "fichiers": [
+   "Sources/Synfus/Interface/Reglages/SettingsView.swift",
+   "Sources/Synfus/Interface/Reglages/SettingsComponents.swift",
+   "Sources/Synfus/Interface/Reglages/SettingsWindowController.swift",
+   "Sources/Synfus/Interface/Reglages/CharactersSettings.swift",
+   "Sources/Synfus/Interface/Reglages/BarreSettings.swift",
+   "Sources/Synfus/Interface/Reglages/ShortcutsSettings.swift",
+   "Sources/Synfus/Interface/Reglages/LectureSettings.swift",
+   "Sources/Synfus/Interface/Reglages/DonneesSettings.swift",
+   "Sources/Synfus/Interface/Reglages/PaletteSettings.swift",
+   "Sources/Synfus/Interface/Reglages/AidesSettings.swift",
+   "Sources/Synfus/Quetes/QuetePanel.swift",
+   "Sources/Synfus/Palette/PaletteVue.swift",
+   "Resources/Localisation/fr.json"
+  ],
+  "suite": "R02"
+ },
+ {
+  "id": "R2-02",
+  "titre": "« Vues des cartes » : le même interrupteur posé trois fois",
+  "tache": "Je veux un seul interrupteur pour montrer ou cacher les images des cartes.",
+  "constat": "Vérifié dans le code : `InterrupteurVuesCartes()` (DonneesComposants.swift:162, réglage `vuesCartes`) est posé trois fois. (1) reglages-palette.png, 2e ligne de la page (zone x 21, y 8.2, w 58, h 2.2). (2) reglages-donnees.png, 2e ligne de la page (zone x 21, y 7.9, w 58, h 2.3). (3) encore dans Données, bloc « Panneau des quêtes », juste au-dessus de « Vignettes dans la liste » (DonneesSettings.swift:30) : sous les 45 zaaps, donc sur aucune capture. Toucher l'un bouge les deux autres. Les verdicts validés la rangent à deux endroits différents (R01 : en tête de « Lieux » ; R03 : menu de la palette) : cette proposition tranche. À dessiner : les deux crops côte à côte et la 3e ligne en schéma.",
+  "capture": "reglages/sombre/reglages-donnees.png",
+  "zone": {
+   "x": 21,
+   "y": 7.9,
+   "w": 58,
+   "h": 2.3
+  },
+  "avant": "Trois lignes « Vues des cartes » identiques : onglet Palette (sous « Tri »), tête de l'onglet Données (sous « Liste DofusDB »), et bas de Données dans « Panneau des quêtes ». Rien ne dit que c'est le même réglage.",
+  "apres": "Une seule ligne « Vues des cartes », dans En jeu ▸ « Sur le jeu », bloc Affichage (structure R2-01) — plutôt qu'en tête de « Lieux » (R01), qui devient trois listes sans tête de page —, parce qu'elle vaut pour la palette, le panneau des quêtes et les listes de zaaps à la fois. Les deux autres partent avec leurs pages (Palette et Données disparaissent). Dans le « ⋯ » du panneau Quêtes, « Vignettes dans la liste » reste seule ; vues coupées, elle est grisée.",
+  "alternative": "Suivre R03 à la lettre : plus de ligne dans la fenêtre, « Vues des cartes » ne vit que dans le « ⋯ » de la palette, là où on voit les vignettes ; le panneau Quêtes ne garde que « Vignettes dans la liste ».",
+  "gain": "Un réglage, un endroit : plus de doute sur « lequel compte ». Deux lignes de moins.",
+  "effort": "S",
+  "fichiers": [
+   "Sources/Synfus/Interface/Reglages/PaletteSettings.swift",
+   "Sources/Synfus/Interface/Reglages/DonneesSettings.swift",
+   "Sources/Synfus/Interface/Reglages/DonneesComposants.swift",
+   "Sources/Synfus/Quetes/QuetePanel.swift"
+  ],
+  "suite": "R04"
+ },
+ {
+  "id": "R2-03",
+  "titre": "« Fenêtres détectées » : une ligne par perso, pas un journal",
+  "tache": "Je veux voir d'un coup d'œil quels persos Synfus a trouvés et si quelque chose cloche pour l'un d'eux.",
+  "constat": "reglages-lecture.png, bloc « Fenêtres détectées » (DiagnosticSettings.swift:39-80) : chaque perso prend 3 à 7 lignes en police de code — nom, « titre : \"Syl-Ami – Feca – 3.6.8.8 – Release\" », « pid 90000 », puis position lue, ligne OCR brute, combat, aperçu. Le nom et la classe y sont deux fois (en clair, puis dans le titre brut) ; l'en-tête affiche « dernier inventaire : 0 ms ».",
+  "capture": "reglages/sombre/reglages-lecture.png",
+  "zone": {
+   "x": 21,
+   "y": 28.3,
+   "w": 58,
+   "h": 16.8
+  },
+  "avant": "Quatre pavés de texte monospace empilés, tous de même poids : l'utile (perso vu, position lue) et le technique (pid, titre brut, ligne OCR) mélangés, une anomalie ne ressort que par sa couleur.",
+  "apres": "Une ligne par perso, comme dans « Ordre et équipes » : emblème de classe (`EmblemeClasse`) + nom + classe à gauche ; à droite, de petits états (`Badge`) seulement pour ce qui est allumé — position « [4,-12] Astrub », combat « Hors combat », aperçu. Tout va bien : états en encre discrète ; un écart (position illisible, fenêtre introuvable à la capture) : l'état passe en avertissement. Le technique (titre brut, pid, ligne OCR brute) se déplie d'un clic sur la ligne (chevron). En-tête : « 4 fenêtres » + « Rafraîchir » + « Copier » (tout le diagnostic en texte, pour l'envoyer) ; la durée d'inventaire n'apparaît que lente (> 0,5 s), en avertissement.",
+  "alternative": "Un tableau à colonnes fixes : Perso | Position | Combat | Aperçu, une rangée par perso, cases vides quand la lecture est éteinte ; titre brut et pid en infobulle sur le nom, sans dépliage.",
+  "gain": "Quatre lignes au lieu de douze à vingt-huit ; l'anomalie saute aux yeux ; le détail technique reste à un clic et se copie d'un geste.",
+  "effort": "M",
+  "fichiers": [
+   "Sources/Synfus/Interface/Reglages/DiagnosticSettings.swift",
+   "Sources/Synfus/Interface/Composants.swift",
+   "Resources/Localisation/fr.json"
+  ],
+  "suite": "R09"
+ },
+ {
+  "id": "R2-04",
+  "titre": "Après « Détecter » : le résultat sur chaque zone",
+  "tache": "Je veux voir, zone par zone, ce que « Détecter » a retrouvé.",
+  "constat": "Autre lecture possible de la note de R09. Après « Détecter », le résultat est une phrase en tête du bloc « Zones de lecture » (LectureSettings.swift:26-28, 123-129) : « Calibrées : Position, Tchat, Cœur de vie. Pas à l'écran, inchangées : Chasse, Suivi de quêtes, Combat, Combattant survolé. » — deux énumérations à recouper avec les sept lignes dessous. La capture montre le bloc avant détection : la phrase n'y est pas.",
+  "capture": "reglages/sombre/reglages-lecture.png",
+  "zone": {
+   "x": 21,
+   "y": 5.9,
+   "w": 58,
+   "h": 20.3
+  },
+  "avant": "Une phrase de deux listes au-dessus des zones ; chaque ligne ne dit que « Calibrée » ou rien.",
+  "apres": "Plus de phrase. Chaque ligne de zone porte son état avant « Calibrer » : coche verte « Retrouvée » pour celles que la détection vient de poser, « Pas à l'écran » en encre atténuée pour les autres, puis l'état durable de R06 (« Automatique » / « Calibrée ») à la détection suivante. Au survol de la ligne, la vignette de la zone retrouvée, rognée dans la capture que `CapturesCalibrage` garde déjà. Rien de reconnu du tout : l'état vide du bloc, « Rien de reconnu » + « Réessayer ».",
+  "alternative": "Garder la phrase mais la couper en deux lignes à pastilles : « Retrouvées » suivie des noms en badges verts, « Pas à l'écran » suivie des noms en badges gris.",
+  "gain": "Le résultat se lit là où est la zone, sans recouper deux listes ; on voit tout de suite laquelle rouvrir dans le jeu.",
+  "effort": "S",
+  "fichiers": [
+   "Sources/Synfus/Interface/Reglages/LectureSettings.swift",
+   "Sources/Synfus/Lecture/AutoCalibrage.swift",
+   "Resources/Localisation/fr.json"
+  ],
+  "suite": "R09"
+ },
+ {
+  "id": "R2-05",
+  "titre": "Panneau du boss : l'interrupteur de son aide, sur place",
+  "tache": "Je veux allumer ou couper la visée du Comte depuis son panneau, en plein combat.",
+  "constat": "Pas de capture du panneau : à dessiner en schéma (la zone montre le bloc « Boss » des Réglages, où l'interrupteur est aujourd'hui). Dans le code, un seul boss a quelque chose à allumer : le Comte Harebourg, « Visée sur le plateau » (`harebourgVisee`, AidesSettings.swift:21). Kimbo, Toxoliath, Ilyzaelle et Tal Kasha n'ont aucun réglage (Boss.swift:15-17). Le panneau du Comte affiche déjà l'état de la visée, « Visée : Aucun sort préparé », mais seulement quand elle est allumée (HarebourgVue.swift:29-33). Le titre du panneau est déjà serré (BossVue.swift:10) : pas de bouton de plus dans l'en-tête.",
+  "capture": "reglages/sombre/reglages-aides.png",
+  "zone": {
+   "x": 21,
+   "y": 9.6,
+   "w": 58,
+   "h": 13.5
+  },
+  "avant": "Panneau du Comte : la visée ne se règle que dans Réglages ▸ Aides ; éteinte, le panneau n'en dit rien.",
+  "apres": "Dans le corps du panneau du Comte, à la place de la ligne d'état actuelle, une ligne permanente : icône `scope` + « Visée sur le plateau » + son état quand elle n'a rien à dessiner (« Aucun sort préparé ») + un petit interrupteur à droite. C'est le même réglage que la ligne « Visée du Comte Harebourg » d'En jeu ▸ « Sur le jeu » : l'un bouge l'autre. Les quatre autres boss n'ont pas de ligne : rien à couper chez eux. Les combinaisons de l'Huppermage restent dans la fenêtre seule : leur tableau laisse passer les clics, on ne peut rien y actionner.",
+  "alternative": "Lire la note comme « un interrupteur par boss » : le menu du titre du panneau (BossVue.swift:93) gagne une entrée « Boss affichés » dont le sous-menu coche ou décoche Comte Harebourg, Kimbo, Toxoliath, Ilyzaelle, Tal Kasha ; un boss décoché sort du menu et le panneau ne le choisit plus tout seul en entrant dans son donjon. Nouveau réglage à créer et à garder (arbitrage produit).",
+  "gain": "Le réglage est là où on s'en sert, sans quitter le combat ; la fenêtre et le panneau disent la même chose.",
+  "effort": "S",
+  "fichiers": [
+   "Sources/Synfus/Boss/HarebourgVue.swift",
+   "Sources/Synfus/Boss/BossVue.swift",
+   "Sources/Synfus/Interface/Reglages/AidesSettings.swift",
+   "Resources/Localisation/fr.json"
+  ],
+  "suite": "R13"
+ }
+]

@@ -11,7 +11,7 @@ Synfus lit l'atelier et l'affiche ; il ne pose ni ne fusionne jamais une rune (C
 
 ## Invariants
 
-- `forgemagieActive` est éteint par défaut. Seule son activation dans Aides ▸
+- `forgemagieActive` est éteint par défaut. Seule son activation dans En jeu ▸ Sur le jeu ▸
   Fonctionnalités expérimentales donne accès au panneau (barre, menu et palette). Le désactiver
   ferme le panneau et arrête la lecture sans perdre les objets épinglés.
 

@@ -1,7 +1,8 @@
 import SwiftUI
 import SynseriaDesign
 
-/// Onglet Personnages : leur ordre et leurs équipes, la fermeture des clients gelés, les icônes de classe.
+/// Onglet Personnages : leur ordre et leurs équipes, ce que fait la bascule, les icônes de classe, puis l'avancé
+/// (la fermeture des clients gelés, le dossier des icônes).
 struct CharactersSettings: View {
     @ObservedObject private var prefs = Preferences.shared
     @ObservedObject private var manager = WindowManager.shared
@@ -39,34 +40,46 @@ struct CharactersSettings: View {
     }
 
     var body: some View {
-        PageReglages {
-            Bloc(L("persos.ordre"), aide: L("persos.ordre.aide") + "\n\n" + L("persos.equipes.aide")) {
-                if !prefs.characterOrder.isEmpty { enTetes }
-                VStack(spacing: 0) {
-                    ForEach(Array(prefs.characterOrder.enumerated()), id: \.element) { index, name in
-                        characterRow(index: index, name: name)
-                    }
-                }
-                .coordinateSpace(name: Self.listeSpace)
-                Ligne(titre: L("persos.connectes")) {
-                    HStack(spacing: Jetons.espace2) {
-                        Text(L("persos.connectesSurConnus", connectes, prefs.characterOrder.count))
-                            .foregroundStyle(Color.jeton(\.encre2))
-                        // Seul ce qui sert existe : sans personnage hors ligne, rien à retirer.
-                        if !horsLigne.isEmpty {
-                            Button(L("persos.oublierHorsLigne")) { confirmerOubli() }
-                                .buttonStyle(BoutonDestructif())
-                        }
-                    }
-                }
+        PageASections(.personnages) { section in
+            switch section {
+            case .ordre: ordre
+            case .bascule: BlocBascule()
+            case .classes: BlocsClasses()
+            default: avance
             }
-            Bloc(L("persos.fermeture")) {
-                LigneInterrupteur(titre: L("persos.acheverGeles"), aide: L("persos.acheverGeles.aide"),
-                             isOn: $prefs.killFrozenClients)
-            }
-            BlocsClasses()
         }
         .confirmation($confirmation, annuler: L("commun.annuler"))
+    }
+
+    private var ordre: some View {
+        Bloc(aide: L("persos.ordre.aide") + "\n\n" + L("persos.equipes.aide")) {
+            if !prefs.characterOrder.isEmpty { enTetes }
+            VStack(spacing: 0) {
+                ForEach(Array(prefs.characterOrder.enumerated()), id: \.element) { index, name in
+                    characterRow(index: index, name: name)
+                }
+            }
+            .coordinateSpace(name: Self.listeSpace)
+            Ligne(titre: L("persos.connectes")) {
+                HStack(spacing: Jetons.espace2) {
+                    Text(L("persos.connectesSurConnus", connectes, prefs.characterOrder.count))
+                        .foregroundStyle(Color.jeton(\.encre2))
+                    // Seul ce qui sert existe : sans personnage hors ligne, rien à retirer.
+                    if !horsLigne.isEmpty {
+                        Button(L("persos.oublierHorsLigne")) { confirmerOubli() }
+                            .buttonStyle(BoutonDestructif())
+                    }
+                }
+            }
+        }
+    }
+
+    private var avance: some View {
+        Bloc {
+            LigneInterrupteur(titre: L("persos.acheverGeles"), aide: L("persos.acheverGeles.aide"),
+                              isOn: $prefs.killFrozenClients)
+            DossierDesIcones()
+        }
     }
 
     private static let largeurEquipe = Jetons.largeurNav * 0.9

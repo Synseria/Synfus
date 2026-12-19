@@ -1,0 +1,83 @@
+import SwiftUI
+import SynseriaDesign
+
+/// Les lieux : les repères du jeu — banques, hôtels de vente, ateliers, temples, donjons, transports —,
+/// à étiqueter, mettre en favori, rejoindre.
+struct BlocLieux: View {
+    @ObservedObject private var prefs = Preferences.shared
+    @ObservedObject private var carte = CarteStore.shared
+    @State private var filtre = ""
+    @State private var categorie: Int?
+    @State private var marquesSeulement = false
+
+    /// Au-delà, la liste ne dit plus rien : on affine la recherche.
+    private static let limite = 300
+
+    var body: some View {
+        let langue = L10n.courante.langue
+        let lieux = montres(langue)
+        Bloc(paresseux: true) {
+            HStack(spacing: Jetons.espace2) {
+                ChampFiltre(invite: L("lieux.filtrer"), texte: $filtre)
+                SelecteurEnListe(L("lieux.categorie"), selection: $categorie,
+                                 options: [(Int?.none, L("palette.reglages.tous"))] + CategorieLieu.allCases.map { (Int?.some($0.rawValue), $0.titre) })
+                    .fixedSize()
+                Button { marquesSeulement.toggle() } label: {
+                    Text(L("lieux.marques"))
+                        .font(Jetons.typoCorps.font)
+                        .padding(.horizontal, Jetons.espace3)
+                        .frame(height: Jetons.hauteurControle)
+                }
+                .buttonStyle(.etat(choisi: marquesSeulement, rayon: Jetons.rayonPilule))
+                .accessibilityAddTraits(marquesSeulement ? .isSelected : [])
+            }
+            .rangee()
+            if carte.etat == .indisponible {
+                EtatDeBloc(texte: L("zaap.maj.echec"), geste: L("commun.reessayer")) { carte.reessayer() }
+            }
+            if lieux.isEmpty {
+                EtatDeBloc.aucun(L("lieux.aucun"), recherche: filtre)
+            }
+            ForEach(lieux.prefix(Self.limite), id: \.cle) { lieu in
+                Ligne(titre: lieu.nom(en: langue), etat: Self.lieuDit(lieu, langue)) {
+                    PictogrammeLieu(gfx: lieu.gfx) {
+                        Image(systemName: "mappin.and.ellipse").foregroundStyle(Color.jeton(\.encre2))
+                    }
+                    .frame(width: Jetons.hauteurCase, height: Jetons.hauteurCase)
+                } controle: {
+                    HStack(spacing: Jetons.espace2) {
+                        BoutonEtiquette(cle: lieu.cle)
+                        BoutonFavori(cle: lieu.cle)
+                        BoutonTrajet(x: lieu.x, y: lieu.y, sousZone: lieu.idSousZone)
+                        MiniatureCarte(carte: lieu.idCarte)
+                    }
+                }
+            }
+            if lieux.count > Self.limite {
+                Text(L("lieux.affiner", lieux.count)).foregroundStyle(Color.jeton(\.encre2)).rangee()
+            }
+        }
+    }
+
+    private static func lieuDit(_ lieu: Lieu, _ langue: Langue) -> String {
+        [lieu.sousZone(en: langue), lieu.zone(en: langue)].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    private func montres(_ langue: Langue) -> [Lieu] {
+        let etiquettes = prefs.etiquettes
+        return ListesReglages.lieux
+            .elements(source: [AnyHashable(carte.carte.date), AnyHashable(etiquettes), AnyHashable(langue)],
+                      filtre: filtre,
+                      trier: {
+                          carte.carte.lieux.filter { !$0.estZaap }.sorted {
+                              $0.nom(en: langue).localizedStandardCompare($1.nom(en: langue)) == .orderedAscending
+                          }
+                      },
+                      champs: { lieu in
+                          RecherchePalette.Champs(titre: lieu.nom(en: langue), etiquette: etiquettes[lieu.cle],
+                                                  lieu: Self.lieuDit(lieu, langue), categorie: lieu.categorie)
+                      })
+            .filter { categorie == nil || $0.categorie == categorie }
+            .filter { !marquesSeulement || etiquettes[$0.cle] != nil || prefs.estFavori($0.cle) }
+    }
+}

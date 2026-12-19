@@ -75,7 +75,11 @@ final class LectureSuivi: ObservableObject {
             let lu: (perso: String, lignes: [String], coupe: Bool)
             switch await LecteurEcran.shared.essayerLireUneFois(.quetes) {
             case .success(let lue): lu = lue
-            case .failure(let echec): etat = .illisible(echec); return
+            case .failure(let echec):
+                etat = .illisible(echec)
+                // Le suivi n'est pas où on le lit : sa zone retrouvée seule, puis on relit.
+                if echec == .texteIllisible, await ZonesRetrouvees.shared.retrouver(.quetes) { lire() }
+                return
             }
             guard let quetes = await QuetesStore.shared.chargees() else { etat = .sansQuetes; return }
             await traiter(lu.lignes, coupe: lu.coupe, perso: lu.perso, quetes: quetes, demandee: true)
@@ -150,6 +154,7 @@ final class LectureSuivi: ObservableObject {
             }
         }
         if etat != .lu, demandee || etat != .enCours { etat = .lu }
+        ZonesRetrouvees.shared.lu(.quetes)
         revoir()
     }
 

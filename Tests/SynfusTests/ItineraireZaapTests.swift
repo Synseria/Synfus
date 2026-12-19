@@ -15,6 +15,14 @@ struct ItineraireZaapTests {
         PositionCarte(x: x, y: y, zone: zone)
     }
 
+    @Test("Par défaut, le zaap est proposé dès une carte gagnée et écarté à égalité")
+    func uneCarteGagnee() {
+        let zaap = Zaap(1, 0, noms: [:])
+        let seuil = ItineraireZaap.gainParDefaut
+        #expect(ItineraireZaap.zaapUtile(depuis: (0, 0), vers: (3, 0), zaap: zaap, gainMinimal: seuil) == zaap)
+        #expect(ItineraireZaap.zaapUtile(depuis: (3, 2), vers: (3, 0), zaap: zaap, gainMinimal: seuil) == nil)
+    }
+
     @Test("Les formes copiées par les sites de cartes donnent la cible")
     func formesDeTravel() {
         for texte in ["/travel -2,0", "/travel -2, 0", "/travel -2 0", "/travel [-2,0]", "  /travel -2,0\n"] {

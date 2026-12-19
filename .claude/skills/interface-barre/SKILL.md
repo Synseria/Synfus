@@ -40,8 +40,8 @@ sa bascule). Toute nouvelle option suit la règle.
   Tailles de la fiche : `MetriquesQuete` (confort ou compact), aucune taille en dur dans `QueteVue`.
 - Calque de visée du Comte (`Boss/ViseePanel`) : **pas** un `PanneauDeJeu` — `NSPanel` nu, sans
   place gardée, au cadre du contenu de Dofus, `ignoresMouseEvents`, caché dès que le pointeur est
-  sur une fenêtre de Synfus. Revu par `PanneauxJeu.revoir`. Activation dans Réglages ▸ Aides ▸
-  Fonctionnalités expérimentales.
+  sur une fenêtre de Synfus. Revu par `PanneauxJeu.revoir`. Activation dans Réglages ▸ En jeu ▸
+  Sur le jeu ▸ Fonctionnalités expérimentales.
 - Niveau `.statusBar`, pas `.floating` (qui disparaît sous un espace plein écran) ;
   `.stationary` volontairement absent du `collectionBehavior`.
 - Déplacement par `performDrag(with:)` (`WindowDragArea`), pas par `DragGesture` (en retard sur
@@ -112,10 +112,16 @@ sa bascule). Toute nouvelle option suit la règle.
 
 ## Réglages et menu
 
-- `Reglages/SettingsView.swift` : la fenêtre de toutes les apps Synseria — `BarreDesOnglets` en haut (dix
-  onglets `SettingsSection`, sans titre : ils disent où l'on est), fenêtre sans titre affiché, sous tout le
-  contenu le matériau du système voilé de la page (`FondDeFenetre`, pas le verre nu), une seule taille
-  (`SettingsView.taille`, barre de titre comprise, que la vue remplit) ; la page sur
+- `Reglages/SettingsView.swift` : la fenêtre de toutes les apps Synseria — `BarreDesOnglets` en haut (Général et
+  Thème, puis les cinq onglets `SettingsSection` : Personnages, Barre, Raccourcis, En jeu, Lieux), fenêtre sans
+  titre affiché, sous tout le contenu le matériau du système voilé de la page (`FondDeFenetre`, pas le verre nu),
+  une seule taille (`SettingsView.taille`, barre de titre comprise, que la vue remplit) ; la page sur
+  une plaque pleine. Chaque onglet de Synfus est un `PageASections` : sa liste de sections à gauche
+  (`SectionReglages`, une seule table : ordre, titres, comptes ; « Avancé » en dernier, sous un filet, en encre
+  atténuée), la section choisie seule à droite ; la dernière ouverte est retenue par onglet
+  (`OngletReglages`). Un réglage dont l'aide a un panneau se règle dans le « ⋯ » de l'en-tête de ce panneau
+  (quêtes : `MenuQuetes.Option` ; palette : son « ⋯ »), pas dans la fenêtre ; Général porte son « Avancé » replié
+  (`AvanceDeGeneral` : données du jeu, diagnostic).
   une plaque pleine. Une page fusionnée est une suite de `Bloc`, jamais des onglets dans l'onglet. Chaque page est une
   `PageReglages` (`FormulaireCompact` de la trousse, colonne de `largeur-colonne`) de `Bloc` — le dessin de
   `SectionCompacte`, plus `paresseux` et `entete` qu'elle n'a pas : une carte, un filet entre les lignes ;

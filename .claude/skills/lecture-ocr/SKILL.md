@@ -11,8 +11,8 @@ user-invocable: false
 secondes hors combat et chaque seconde dès qu'un combat ou un placement est vu, jusqu'à sa fin
 (`GenreLecture.intervalle(combat:)`), le **suivi de quêtes** toutes les trois secondes tant que le
 panneau des quêtes est montré ; la chasse à la demande.
-Réglages `lirePosition` / `lireCombat` éteints par défaut : l'enregistrement de l'écran n'est
-demandé que par leur bascule et par la capture du calibrage, jamais par un panneau.
+Les réglages `lirePosition` et `lireCombat` sont activés par défaut. La lecture attend
+l’autorisation d’enregistrer l’écran. Les deux interrupteurs sont dans En jeu ▸ Lecture et trajets.
 
 ## Coût
 
@@ -104,6 +104,12 @@ panneau est montré et l'écran déjà autorisé (`QuetePanel` → `suivreQuetes
   puis lettres — six mille noms par ligne lue).
 
 ## Détection des zones — `DetectionZones` (pur), `AutoCalibrage`
+
+- **Zone retrouvée seule** (`ZonesRetrouvees`, règle pure `EssaisDeZone`) : une lecture de chasse, de
+  quêtes ou de vie qui ne rend rien lance `AutoCalibrage` sur le contenu du perso devant et pose la zone
+  du genre trouvée, puis relit ; une fois par genre et par taille de capture (un OCR du contenu entier
+  coûte), de nouveau sur « Réessayer ». Les panneaux montrent l'état (`LigneZoneRetrouvee`) et
+  n'envoient plus aux Réglages. « Combattant survolé » n'est pas détectable.
 
 « Détecter » (onglet Lecture, et par genre dans la feuille de calibrage, sur sa capture) : le
 contenu entier capturé (`AutoCalibrage.capturer`, seul chemin des captures de calibrage), son

@@ -39,7 +39,7 @@ Synfus lit l'écran et affiche ; viser et lancer restent au joueur (CGU : aucun 
 
 ## Visée sur le plateau — `ViseeHarebourg` (pur), `ViseePanel`
 
-- Réglage `harebourgVisee`, éteint par défaut. Activation uniquement dans Aides ▸
+- Réglage `harebourgVisee`, éteint par défaut. Activation uniquement dans En jeu ▸ Sur le jeu ▸
   Fonctionnalités expérimentales. Le menu du Comte permet de le couper en combat.
   Le calque ne fait que dessiner : `CalqueSurJeu`
   (commun avec la forgemagie), posé sur le contenu de la fenêtre du perso devant (`FenetreJeu`).

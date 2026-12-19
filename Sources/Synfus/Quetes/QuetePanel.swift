@@ -231,7 +231,8 @@ extension QuetePanel {
         let menu = NSMenu()
         menu.autoenablesItems = false
         for element in MenuQuetes.reglages(epinglees: prefs.quetesEpinglees.count,
-                                           actives: Set(MenuQuetes.Option.allCases.filter { prefs[keyPath: Self.reglage($0)] })) {
+                                           actives: Set(MenuQuetes.Option.allCases.filter { prefs[keyPath: Self.reglage($0)] }),
+                                           vuesCartes: prefs.vuesCartes) {
             Self.ajouter(element, a: menu)
         }
         return menu
@@ -262,9 +263,10 @@ extension QuetePanel {
             let item = NSMenuItem(title: L("quete.menu.affichage"), action: nil, keyEquivalent: "")
             item.submenu = sousMenu
             menu.addItem(item)
-        case .option(let option, let actif):
+        case .option(let option, let actif, let disponible):
             let item = CibleMenu.shared.element(option.titre) { prefs[keyPath: Self.reglage(option)] = !actif }
             item.state = actif ? .on : .off
+            item.isEnabled = disponible
             menu.addItem(item)
         case .fermer:
             menu.addItem(CibleMenu.shared.element(L("panneau.fermer"), raccourci: prefs.quetesHotKey) { QuetePanel.shared.fermer() })
@@ -281,7 +283,7 @@ extension QuetePanel {
     static func faire(_ geste: MenuQuetes.Geste) {
         switch geste {
         case .autoriser: WindowPreviewService.shared.requestAuthorization()
-        case .calibrer: SettingsWindowController.shared.show(onglet: .propre(.lecture))
+        case .retrouver: Task { if await ZonesRetrouvees.shared.retrouver(.quetes, forcer: true) { LectureSuivi.shared.lire() } }
         case .reessayer: Task { try? await QuetesStore.shared.mettreAJour() }
         case .relire: LectureSuivi.shared.lire()
         }
@@ -333,6 +335,7 @@ extension QuetePanel {
         case .consigne: \.quetesConsigne
         case .masquerObjets: \.quetesMasquerObjets
         case .cocherSuivi: \.quetesCocherSuivi
+        case .vignettes: \.quetesVignettes
         }
     }
 }

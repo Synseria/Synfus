@@ -94,13 +94,14 @@ final class Preferences: ObservableObject {
     @Published var partagerStatistiques: Bool = true { didSet { save() } }
 
     /// Lire la position du perso (coordonnées de la carte, en haut à gauche
-    /// de la fenêtre) par OCR. Désactivé par défaut : il faut l'autorisation
-    /// « Enregistrement de l'écran », jamais demandée d'office.
-    @Published var lirePosition: Bool = false { didSet { save() } }
+    /// de la fenêtre) par OCR. Allumé : la lecture commence dès que
+    /// l'autorisation « Enregistrement de l'écran » est accordée, jamais
+    /// demandée d'office (`LecteurEcran` ne capture rien sans elle).
+    @Published var lirePosition: Bool = true { didSet { save() } }
 
     /// Détecter le combat — bouton « Fin de tour » rose, gris ou absent — par
-    /// la même lecture de l'écran. Désactivé par défaut, pour la même raison.
-    @Published var lireCombat: Bool = false { didSet { save() } }
+    /// la même lecture de l'écran. Allumé, pour la même raison.
+    @Published var lireCombat: Bool = true { didSet { save() } }
     /// Le tableau des combinaisons élémentaires sur le jeu, en combat avec un Huppermage.
     @Published var aideHuppermage: Bool = true { didSet { save() } }
     /// Lire aussi le combat des persos qui ne sont pas devant (fenêtrés).
@@ -295,7 +296,7 @@ final class Preferences: ObservableObject {
     /// pointeur devient le pivot de la visée. Sans défaut.
     @Published var marquerLanceurHotKey: HotKey? { didSet { save() } }
 
-    /// Le calque de visée contre le Comte Harebourg (`ViseePanel`). Éteint par défaut.
+    /// Le calque de visée contre le Comte Harebourg (`ViseePanel`). Activation volontaire uniquement.
     @Published var harebourgVisee: Bool = false { didSet { save() } }
 
     /// Le boss que montre le panneau d'aide.
@@ -413,7 +414,7 @@ final class Preferences: ObservableObject {
     /// reprise correspondante dans `adoptDefaults` — chaque fois que les défauts
     /// changent, sans quoi les installations existantes resteraient sur les
     /// anciens à jamais.
-    static let defaultsVersion = 13
+    static let defaultsVersion = 14
 
     /// Les défauts de la génération 1, ceux qu'une installation existante peut
     /// encore porter sans que l'utilisateur les ait choisis. Seules ces
@@ -427,6 +428,7 @@ final class Preferences: ObservableObject {
     private static let legacyInvite = HotKey(keyCode: 47, modifiers: UInt32(cmdKey))
     /// Le tri de la palette jusqu'à la génération 7.
     private static let legacyPaletteTri = TriPalette.proximite
+    private static let legacyZaapGainMinimal = 5
 
     /// Fait passer une sauvegarde ancienne au jeu de raccourcis courant.
     ///
@@ -495,9 +497,20 @@ final class Preferences: ObservableObject {
                 self[keyPath: chemin] = defaut
             }
         }
+        if from < 11 {
+            lirePosition = true
+            lireCombat = true
+        }
         // Une visée activée par défaut ne vaut pas accord pour une aide expérimentale.
         if from < 13 { harebourgVisee = false }
+        reprendreGainZaap(depuis: from)
         return true
+    }
+
+    /// Les générations 10 à 12 proposaient déjà une carte. Un seuil de cinq y est volontaire.
+    private func reprendreGainZaap(depuis generation: Int) {
+        guard generation < 10 || generation == 13, zaapGainMinimal == Self.legacyZaapGainMinimal else { return }
+        zaapGainMinimal = ItineraireZaap.gainParDefaut
     }
 
     /// Le geste de l'éclair de la barre, de son raccourci et du menu : passer au perso qui réclame
