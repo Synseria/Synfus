@@ -608,6 +608,7 @@ final class PaletteModele: ObservableObject {
         case .equipeSuivante: WindowManager.shared.equipeSuivante()
         case .inviterEquipe: InvitationClipboard.shared.copierEquipe()
         case .chasse: ChassePanel.shared.ouvrir()
+        case .forgemagie: ForgemagiePanel.shared.ouvrir()
         case .quetes: QuetePanel.shared.ouvrir()
         case .reglages: SettingsWindowController.shared.show()
         }
@@ -658,6 +659,7 @@ final class PaletteModele: ObservableObject {
         let manager = WindowManager.shared
         let candidats = InvitationComposer.candidats(manager.effectif, chefPID: manager.frontmostPID)
         var contexte = ContextePalette()
+        contexte.forgemagieActive = prefs.forgemagieActive
         contexte.langue = L10n.courante.langue
         contexte.perso = LecteurEcran.shared.persoDevant
         contexte.position = LecteurEcran.shared.positionDuPersoDevant

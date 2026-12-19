@@ -44,7 +44,7 @@ struct BossTests {
 
     @Test("Chaque boss lit au moins le combat ; seuls le Comte et Kimbo lisent le tchat")
     func lectures() throws {
-        #expect(Boss.harebourg.lectures == [.vie, .tchat])
+        #expect(Boss.harebourg.lectures == [.vie, .tchat, .survol])
         #expect(Boss.kimbo.lectures == [.tchat])
         #expect(Boss.toxoliath.lectures.isEmpty)
     }
@@ -55,7 +55,7 @@ struct BossTests {
         #expect(CibleBoss.boss(232, donjon: 2) == .donjon(monstre: 232, donjon: 2))
         // Sans mécanique : rien à lire, pas même le combat.
         #expect(CibleBoss.donjon(monstre: 232, donjon: 2).lectures == nil)
-        #expect(CibleBoss.special(.harebourg).lectures == [.vie, .tchat])
+        #expect(CibleBoss.special(.harebourg).lectures == [.vie, .tchat, .survol])
         func relu(_ json: String) throws -> CibleBoss { try JSONDecoder().decode(CibleBoss.self, from: Data(json.utf8)) }
         #expect(try relu(#""talKasha""#) == .special(.talKasha))
         for cible in [CibleBoss.special(.kimbo), .donjon(monstre: 232, donjon: 2)] {
@@ -92,5 +92,27 @@ struct BossTests {
         #expect(fiche.resistances[.terre] == 400 && fiche.resistances[.feu] == -20 && fiche.resistances[.air] == 0)
         #expect(fiche.role(.feu) == .frapper && fiche.role(.terre) == .eviter && fiche.role(.air) == .neutre)
         #expect(FicheCombat(FicheCombat.MonstreAPI(id: nil, name: nil, grades: [])) == nil)
+    }
+}
+
+@MainActor
+struct MenuBossTests {
+    @Test("La visée se coupe dans le menu du titre, pour le Comte seulement ; c'est le réglage des Aides")
+    func viseeDansLeMenu() throws {
+        let prefs = Preferences.shared
+        let (visee, choisi) = (prefs.harebourgVisee, prefs.bossChoisi)
+        defer { (prefs.harebourgVisee, prefs.bossChoisi) = (visee, choisi) }
+
+        prefs.bossChoisi = .special(.harebourg)
+        prefs.harebourgVisee = true
+        let item = try #require(BossVue.menu().items.first { $0.title == L("boss.visee") })
+        #expect(item.state == .on)
+        _ = item.target?.perform(item.action, with: item)
+        #expect(!prefs.harebourgVisee)
+        #expect(BossVue.menu().items.first { $0.title == L("boss.visee") } == nil)
+
+        prefs.harebourgVisee = true
+        prefs.bossChoisi = .special(.kimbo)
+        #expect(!BossVue.menu().items.contains { $0.title == L("boss.visee") })
     }
 }

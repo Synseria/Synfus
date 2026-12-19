@@ -18,7 +18,89 @@ Synfus lit l'écran et affiche ; viser et lancer restent au joueur (CGU : aucun 
 - **Vie** : tranches relevées par les joueurs (Papycha, Dofus pour les noobs) — 100–91 horaire,
   90–75 contre-horaire, 74–46 demi-tour, 45–31 contre-horaire, 30–1 horaire ; à moins d'un point
   d'un plancher (`margeFrontiere`), la voisine est signalée (`ParVie.voisine`). Cœur lu :
-  `57%`, `3 450 / 4 200`, ou points seuls (pourcentage par un maximum déjà lu, jamais supposé).
+  `57%`, `3 450 / 4 200` (ou à cheval sur deux lignes), courant puis maximum sur deux lignes
+  (maximum ≥ `maxPlancher` : les PA et PM sous le cœur n'en sont pas ; les milliers ne passent
+  jamais d'une ligne à l'autre), ou points seuls (pourcentage par un maximum lu **dans ce combat**,
+  jamais supposé). Le maximum (`SuiviConfusion`) : le dernier écrit fait foi, un saut de plus de
+  30 % attend une seconde lecture (le douteux ne sert pas au pourcentage), des points au-delà
+  l'invalident. Un nouveau combat (`SuiviConfusion.nouveauCombat`, appelé par `AideBoss` au premier
+  placement vu après un tour — `combatEngage` : un autre perso lu en placement avant tout tour, c'est
+  le même combat) oublie vie et maximum de **tous** les persos, et les pivots.
+- **Vie du Comte** : lue au survol, dans le panneau qui remplace la barre de sorts (genre `survol`,
+  `Harebourg.vieDuComte` : un nom qui porte « Harebourg », puis `a / b` d'abord — l'OCR rend aussi
+  résistances et « 10% » dans le désordre —, le pourcentage entre parenthèses, un nombre seul),
+  gardée pour le combat (`SuiviConfusion.comte`) ; sans maximum lu, la part se dit par rapport au
+  maximum DofusDB du plus haut grade (« ≈ »). « a / b » : chaque nombre borné au motif des milliers.
+- **Grille** : la conversion case ↔ point est `GrilleIso` (`Lecture/`), seule source ; la grille du
+  combat en fractions du contenu — origine, demi-largeur `a` en fraction de la **hauteur**, rapport
+  largeur/hauteur (±1 %, sinon invalide) —, **jamais réglée à la main** : un état de `ViseePanel`,
+  retrouvé sur l'écran à chaque tour (plus de feuille de calibrage ni de réglage). Mesuré sur une
+  fenêtre de 2000 × 1234 px : `a` = 53 px (0,043 de la hauteur) ; une capture zoomée donnait 75 px.
+
+## Visée sur le plateau — `ViseeHarebourg` (pur), `ViseePanel`
+
+- Réglage `harebourgVisee`, éteint par défaut. Activation uniquement dans Aides ▸
+  Fonctionnalités expérimentales. Le menu du Comte permet de le couper en combat.
+  Le calque ne fait que dessiner : `CalqueSurJeu`
+  (commun avec la forgemagie), posé sur le contenu de la fenêtre du perso devant (`FenetreJeu`).
+- **Relevé du plateau** (`PlateauCombat`, `PorteeSort`, purs ; `ViseePanel.relever`, en boucle pendant
+  le tour, 120 ms entre deux relevés ; en Release, conversion de l'image ~20 ms, grille, case active et
+  portée 1 à 2 ms ; la capture elle-même se mesure en jeu, Diagnostic ▸ Visée ▸ Relevés
+  (`DiagnosticVisee` : relevés par seconde, part avec contour vu, capture, calcul, délai du pivot)) : la grille est retrouvée à chaque tour par la périodicité des joints (énergie des
+  bords projetée sur `x + 2y` et `2y − x`, autocorrélation, repli lissé sur la portée de la mesure —
+  un joint répond par deux pics ; demi-période vérifiée). Une grille qui coïncide avec celle en place
+  (`GrilleIso.coincide` : l'origine retrouvée tombe sur une autre case) la laisse, pivots compris ;
+  une autre la remplace et oublie les pivots ; non retrouvée, pas de pivot cherché. Le pivot : la
+  case dont le losange porte le liseré blanc et creux du perso actif, tracé sort préparé ou non (côtés
+  du bas surtout, que le perso masque moins ; intérieur et pourtour non blancs ; cases du plateau
+  seulement, `grilleLocale` ; nette avance sur la suivante). **La case visée par un sort porte le
+  même liseré** : écartée quand elle est rouge ou bordée de rouge (sort de zone), et toujours quand
+  le pointeur est passé dessus — `casesSousLeTrajet`, du relevé précédent à la fin de la capture ;
+  sans cela le pivot suit la souris. Suivi par `SuiviPivot` (pur) : les **chevrons purs** (`caseActive(chevronsSeuls:)` :
+  un coin net, le milieu des côtés vide, `seuilMilieux`) d'abord, le contour en repli ; **sort armé
+  (`PorteeSort.sortPrepare`) et `relevesApresSort` relevés après, les chevrons purs seuls** — la case
+  visée porte un liseré plein, qui reste le temps du lancer ; le perso déplacé puis sort armé
+  aussitôt est ainsi suivi. Une case vue deux relevés de suite devient le pivot ; vue une seule fois, elle ne change rien (ni déplacement ni oubli : un
+  liseré d'un instant ne fait pas sauter le pivot) ; la case vue s'oublie à chaque tour. **Le
+  marquage du perso actif est fait de chevrons blancs aux quatre coins** (le premier tiers de chaque
+  côté, le milieu vide) et le perso debout et son familier en cachent souvent trois : un seul coin
+  net suffit (`chevron` : ses deux branches blanches à `seuilChevron`, à 2 px près en hauteur, pointe
+  dégagée ; la voisine qui partage le sommet n'a qu'une branche blanche). Mesuré sur une capture
+  1182 × 720 : un « > » d'environ 10 × 5 px pour a = 31. Chaque pivot déplacé par un relevé garde sa capture (sans le calque) et une ligne dans
+  `~/Library/Logs/Synfus/Visee/` (`pivots.log`, 12 captures au plus) : c'est elle qu'on rejoue. Le centre de la portée bleue ne donne pas le
+  lanceur : une grande portée couvre la carte, son centre de symétrie est celui de la carte (essayé
+  sur trois captures).
+- **Portée** (`PorteeSort`) : le jeu teinte de bleu les cases à portée, foncé avec ligne de vue,
+  clair sans. Le sol change d'une carte à l'autre : une case n'est bleuie que comparée à elle-même
+  sans sort (la référence, reprise à chaque lecture sans sort). Cinq taches par case (centre, près
+  des sommets) ; bleuie si le bleu monte devant le rouge **et** le vert (le vert d'un déplacement
+  monte aussi devant le rouge) sur trois taches ; couverte (perso, marque rouge de la visée du jeu) :
+  elle garde ce qu'on en savait. Foncé / clair : coupe d'Otsu sur la luminance, une seule teinte si
+  les moyennes sont à moins de 15. Moins de trois cases bleuies : pas de sort. Banc :
+  `SYNFUS_PORTEE=<sans sort>:<sort préparé> sh test.sh porteeSurCapturesReelles`.
+  Mesuré : une case de 52 px sur 2000 × 1234 (deux monstres voisins le confirment ; le motif du sol trompe l'œil).
+  Banc : `SYNFUS_PLATEAU=<capture> sh test.sh plateauSurCaptureReelle` ; les captures de calibrage
+  (`combat.png`, `vie.png`…) donnent 0,0433 de la hauteur, la mesure à la main.
+- Pivot à la main : raccourci « Marquer ma case » (`marquerLanceurHotKey`, sans défaut) → la case sous le
+  pointeur (pas sur une fenêtre de Synfus), rangée sous le perso au premier plan ; tous les pivots
+  sont oubliés au nouveau combat (`AideBoss.combats`). Le calque ignore les fenêtres de Synfus qui
+  laissent passer les clics (`ignoresMouseEvents`) et celles d'un autre bureau. Rien à marquer : bip. Le Diagnostic garde la raison
+  vue en jeu quand Dofus passe derrière (`raisonAffichee`).
+- Arrivée : `arrivee = pivot + caseAtteinte(survolée − pivot)`, la voisine en pointillés à une
+  limite de tranche ; l'estimation compte déjà les coups. `Confusion.caseAtteinte` est l'inverse
+  exact de `caseVisee`. Hors des cases bleuies (ni foncée, ni claire, ni couverte) : `dansLaZone`
+  faux, le sort part dans le vide.
+- Actif pendant le tour du perso devant (`ViseeHarebourg.inactive`, raison au Diagnostic et dans le
+  panneau) : réglage, Comte suivi, `BossPanel.montre`, son tour, grille lue et valable pour le
+  rapport de la fenêtre, pivot, confusion connue, **sort préparé**, pointeur sur le jeu (pas sur une
+  fenêtre de Synfus), **case visée foncée ou couverte** (`visable` ; le bleu clair n'a pas de ligne de vue).
+- Coûts : veille à 2 Hz réglage allumé contre le Comte (cadre de la fenêtre par le serveur de
+  fenêtres, `CrossSpaceTitles.cadreAffiche` — un client gelé ne bloque rien) ; relevé du plateau à
+  2 Hz pendant son tour ; pointeur à 30 Hz seulement calque possible, sur la portée gardée.
+- Dessin en Nuit (`CalqueVisee`) : arrivée `succes` pleine et « Tombe ici » — `danger` et « Tombe
+  hors zone » hors de la zone —, voisine `avertissement` en pointillés, case visée d'un filet,
+  pivot cerclé, chaque trait sur un halo.
+- Non vu en jeu à l'écriture : plein écran, changement de rapport, clic qui traverse, caméra zoomée.
 - **Canal combat** : `[14:04] Nom : …` ; un angle en degrés ou en Pi (`3Pi/2`, `1/2 pi`, `π`) **et**
   un sens (`horaire`, `contre horaire`, en/es aussi) — sans sens, rien (le jeu l'écrit toujours,
   demi-tour compris). Une ligne repliée se recolle à celle du dessus (sans heure). Le nom avant

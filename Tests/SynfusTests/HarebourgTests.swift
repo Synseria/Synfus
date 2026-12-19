@@ -38,6 +38,23 @@ struct HarebourgTests {
         #expect(Confusion.contreHoraire.caseVisee(cible: cible) == (2, 0))
     }
 
+    @Test("La case atteinte est l'inverse exact de la case visée")
+    func caseAtteinte() {
+        for quarts in 0..<4 {
+            let confusion = Confusion(quarts: quarts)
+            for x in -5...5 {
+                for y in -5...5 {
+                    #expect(confusion.caseAtteinte(visee: confusion.caseVisee(cible: (x, y))) == (x, y))
+                    #expect(confusion.caseVisee(cible: confusion.caseAtteinte(visee: (x, y))) == (x, y))
+                }
+            }
+        }
+        // Un quart horaire : visée en haut à droite, le sort tombe en bas à droite.
+        #expect(Confusion.horaire.caseAtteinte(visee: (0, -2)) == (2, 0))
+        #expect(Confusion.demiTour.caseAtteinte(visee: (0, -2)) == (0, 2))
+        #expect(Confusion.contreHoraire.caseAtteinte(visee: (0, -2)) == (-2, 0))
+    }
+
     // MARK: - Par la vie
 
     @Test("Les tranches de vie", arguments: [
@@ -69,6 +86,14 @@ struct HarebourgTests {
         #expect(Harebourg.vie(["3\u{202F}450/4\u{202F}200"]) == .points(actuels: 3450, max: 4200))
         #expect(Harebourg.vie(["2.394", "12", "5"]) == .points(actuels: 2394, max: nil))
         #expect(Harebourg.vie(["3450"]) == .points(actuels: 3450, max: nil))
+        // Deux lignes : courant puis maximum, jamais un seul nombre de milliers.
+        #expect(Harebourg.vie(["950", "4200"]) == .points(actuels: 950, max: 4200))
+        #expect(Harebourg.vie(["2 604", "4 200", "12", "5"]) == .points(actuels: 2604, max: 4200))
+        #expect(Harebourg.vie(["3450 /", "4200"]) == .points(actuels: 3450, max: 4200))
+        // Les PA et les PM sous le cœur ne sont pas un maximum.
+        #expect(Harebourg.vie(["8", "12", "5"]) == .points(actuels: 8, max: nil))
+        #expect(Harebourg.vie(["4162", "12", "5"]) == .points(actuels: 4162, max: nil))
+        #expect(Harebourg.vie(["4200", "950"]) == .points(actuels: 4200, max: nil))
         #expect(Harebourg.vie([]) == nil)
         #expect(Harebourg.vie(["PV"]) == nil)
         #expect(Harebourg.Vie.points(actuels: 2100, max: 4200).pourcentage(maxConnu: nil) == 50)
@@ -160,6 +185,33 @@ struct HarebourgTests {
         #expect(estimation == .init(confusion: .contreHoraire, source: .vie(pourcentage: 40), voisine: nil, coups: 0, enTour: false))
     }
 
+    @Test("Le cadre survolé donne les points du Comte, et d'aucun autre")
+    func survolDuComte() {
+        #expect(Harebourg.vieDuComte(survol: ["Count Harebourg", "12 450 / 13 000"]) == .points(actuels: 12450, max: 13000))
+        #expect(Harebourg.vieDuComte(survol: ["Conde Harebourq", "3 087 / 4 200 (73%)"]) == .points(actuels: 3087, max: 4200))
+        // Un nombre seul n'est pas sûr : l'initiative en est un aussi.
+        #expect(Harebourg.vieDuComte(survol: ["Comte Harebourg", "Oméga 79", "2 359"]) == nil)
+        // Le panneau survolé tel que l'OCR le rend (capture du 26/11/2026), le
+        // nom remplacé : d'autres pourcentages, dans le désordre.
+        let panneau = ["Comte Harebourg", "→ 0%", "1 15", "0%", "2 359", "Oméga 79", "2 604 / 4 200 (62%)", "30", ") 0%)",
+                       "® 14%", "29%", "12", "10%"]
+        #expect(Harebourg.vieDuComte(survol: panneau) == .points(actuels: 2604, max: 4200))
+        #expect(Harebourg.vieDuComte(survol: ["Comte Harebourg", "(62%)", "10%"]) == .pourcentage(62))
+        // La parenthèse perdue n'allonge pas le maximum.
+        #expect(Harebourg.vieDuComte(survol: ["Comte Harebourg", "2 604 / 4 200 62%)"]) == .points(actuels: 2604, max: 4200))
+        // Le cœur réel : courant au-dessus du maximum.
+        #expect(Harebourg.vie(["4162", "4162"]) == .points(actuels: 4162, max: 4162))
+        #expect(Harebourg.vieDuComte(survol: ["Chevalier d'Astrub", "4000 ♥ 12 ★"]) == nil)
+        #expect(Harebourg.vieDuComte(survol: ["Comte Harebourg"]) == nil)
+        // Lue pour le combat : oubliée au placement du suivant.
+        var suivi = SuiviConfusion()
+        suivi.vieComte(.points(actuels: 2604, max: nil), le: t0)
+        suivi.combat("A", avant: .pasMonTour, apres: .horsCombat, le: t0)
+        #expect(suivi.comte?.vie == .points(actuels: 2604, max: nil))
+        suivi.nouveauCombat()
+        #expect(suivi.comte == nil)
+    }
+
     @Test("Des points sans maximum attendent un maximum lu")
     func pointsSansMaximum() {
         var suivi = SuiviConfusion()
@@ -169,6 +221,42 @@ struct HarebourgTests {
         suivi.vie(.points(actuels: 3000, max: 4000), perso: "A", le: t0)
         suivi.vie(.points(actuels: 2000, max: nil), perso: "A", le: t0)
         #expect(suivi.estimation("A")?.source == .vie(pourcentage: 50))
+    }
+
+    @Test("Le maximum lu ne vaut que pour le combat, et se méfie d'un saut")
+    func maximumDuCombat() {
+        var suivi = SuiviConfusion()
+        suivi.vie(.points(actuels: 3000, max: 4000), perso: "A", le: t0)
+        // Un saut de plus de 30 % attend une seconde lecture.
+        suivi.vie(.points(actuels: 3000, max: 9000), perso: "A", le: t0)
+        // Le douteux ne sert pas au pourcentage : 3000 sur le 4000 connu.
+        #expect(suivi.estimation("A")?.source == .vie(pourcentage: 75))
+        suivi.vie(.points(actuels: 2000, max: nil), perso: "A", le: t0)
+        #expect(suivi.estimation("A")?.source == .vie(pourcentage: 50))
+        suivi.vie(.points(actuels: 3000, max: 9000), perso: "A", le: t0)
+        suivi.vie(.points(actuels: 4500, max: nil), perso: "A", le: t0)
+        #expect(suivi.estimation("A")?.source == .vie(pourcentage: 50))
+        // Plus de points que le maximum : il ne vaut plus.
+        suivi.vie(.points(actuels: 9500, max: nil), perso: "A", le: t0)
+        suivi.vie(.points(actuels: 2250, max: nil), perso: "A", le: t0)
+        #expect(suivi.estimation("A")?.source == .vie(pourcentage: 50))
+        // Un bouton masqué un instant ne fait pas oublier le maximum.
+        suivi.vie(.points(actuels: 3000, max: 4000), perso: "A", le: t0)
+        suivi.combat("A", avant: .pasMonTour, apres: .horsCombat, le: t0)
+        suivi.combat("A", avant: .horsCombat, apres: .pasMonTour, le: t0)
+        suivi.vie(.points(actuels: 1000, max: nil), perso: "A", le: t0)
+        #expect(suivi.estimation("A")?.source == .vie(pourcentage: 25))
+        // Le combat suivant, à son placement, maximum et vie s'oublient —
+        // chez tous les persos, même un que le placement n'a pas lu.
+        suivi.vie(.points(actuels: 4500, max: 4500), perso: "B", le: t0)
+        suivi.nouveauCombat()
+        suivi.vie(.points(actuels: 1000, max: nil), perso: "A", le: t0)
+        #expect(suivi.estimation("A") == nil)
+        suivi.vie(.points(actuels: 4000, max: nil), perso: "B", le: t0)
+        #expect(suivi.estimation("B") == nil)
+        suivi.vie(.points(actuels: 1000, max: 2000), perso: "A", le: t0)
+        suivi.vie(.points(actuels: 1500, max: nil), perso: "A", le: t0)
+        #expect(suivi.estimation("A")?.source == .vie(pourcentage: 75))
     }
 
     @Test("L'annonce du tchat prime sur la vie, pour le seul tour qu'elle annonce")
@@ -265,5 +353,17 @@ struct HarebourgTests {
         #expect(suivi.estimation("A")?.confusion == .horaire)
         suivi.combat("A", avant: .monTour(fin: nil), apres: .horsCombat, le: t0.addingTimeInterval(60))
         #expect(suivi.estimation("A") == nil)
+    }
+
+    @Test("Un nouveau combat n’hérite ni du réglage manuel ni des PV du tour précédent")
+    func remiseAZeroEnTour() {
+        var suivi = SuiviConfusion()
+        suivi.combat("A", avant: nil, apres: .monTour(fin: nil), le: t0)
+        suivi.vie(.pourcentage(55), perso: "A", le: t0)
+        suivi.choisir(.horaire, perso: "A")
+        suivi.nouveauCombat()
+        #expect(suivi.estimation("A") == nil)
+        suivi.vie(.points(actuels: 2400, max: 3000), perso: "A", le: t0)
+        #expect(suivi.estimation("A")?.confusion == .contreHoraire)
     }
 }

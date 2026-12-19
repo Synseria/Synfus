@@ -114,6 +114,7 @@ final class Preferences: ObservableObject {
     @Published var zoneChasse: ZoneEcran? { didSet { save() } }
     @Published var zoneQuetes: ZoneEcran? { didSet { save() } }
     @Published var zoneVie: ZoneEcran? { didSet { save() } }
+    @Published var zoneSurvol: ZoneEcran? { didSet { save() } }
     @Published var zoneTchat: ZoneEcran? { didSet { save() } }
 
     /// Icône du `NSStatusItem`. Le rafraîchissement est à la charge de l'appelant
@@ -247,6 +248,12 @@ final class Preferences: ObservableObject {
     /// identifiant de quête : « Tout copier » ne redonne que le reste.
     @Published var quetesRessourcesCochees: [String: [Int]] = [:] { didSet { save() } }
 
+    /// Accès volontaire à l’assistant de forgemagie.
+    @Published var forgemagieActive = false { didSet { save() } }
+
+    /// Les objets épinglés de la forgemagie et leurs cibles, le dernier épinglé en tête.
+    @Published var objetsFM: [ObjetFMEpingle] = [] { didSet { save() } }
+
     /// Les objectifs que le suivi du jeu montre faits se cochent à sa lecture.
     @Published var quetesCocherSuivi: Bool = true { didSet { save() } }
 
@@ -283,6 +290,13 @@ final class Preferences: ObservableObject {
 
     /// Raccourci du panneau d'aide aux boss. ⌥⌘B par défaut (génération 9).
     @Published var bossHotKey: HotKey? { didSet { save() } }
+
+    /// Raccourci « Marquer ma case » contre le Comte Harebourg : la case sous le
+    /// pointeur devient le pivot de la visée. Sans défaut.
+    @Published var marquerLanceurHotKey: HotKey? { didSet { save() } }
+
+    /// Le calque de visée contre le Comte Harebourg (`ViseePanel`). Éteint par défaut.
+    @Published var harebourgVisee: Bool = false { didSet { save() } }
 
     /// Le boss que montre le panneau d'aide.
     @Published var bossChoisi: CibleBoss = .special(.harebourg) { didSet { save() } }
@@ -399,7 +413,7 @@ final class Preferences: ObservableObject {
     /// reprise correspondante dans `adoptDefaults` — chaque fois que les défauts
     /// changent, sans quoi les installations existantes resteraient sur les
     /// anciens à jamais.
-    static let defaultsVersion = 9
+    static let defaultsVersion = 13
 
     /// Les défauts de la génération 1, ceux qu'une installation existante peut
     /// encore porter sans que l'utilisateur les ait choisis. Seules ces
@@ -481,6 +495,8 @@ final class Preferences: ObservableObject {
                 self[keyPath: chemin] = defaut
             }
         }
+        // Une visée activée par défaut ne vaut pas accord pour une aide expérimentale.
+        if from < 13 { harebourgVisee = false }
         return true
     }
 
@@ -492,13 +508,15 @@ final class Preferences: ObservableObject {
         attentionAction = passageAuto ? .highlight : .focus
     }
 
+    var raccourciVisee: HotKey? { harebourgVisee ? marquerLanceurHotKey : nil }
+
     /// Tous les raccourcis globaux — ceux dont un doublon se signale, quel
     /// que soit l'onglet qui les règle.
     var raccourcisGlobaux: [HotKey?] {
         hotKeys + [
             cycleNext, cyclePrevious, toggleBar, previewHotKey, arrangeHotKey, sessionHotKey,
             equipeSuivanteHotKey, inviteHotKey, zaapHotKey, chasseHotKey, quetesHotKey, bossHotKey, paletteHotKey,
-            almanaxHotKey, toggleAutoFocus,
+            almanaxHotKey, toggleAutoFocus, raccourciVisee,
         ]
     }
 
@@ -518,6 +536,7 @@ final class Preferences: ObservableObject {
         equipeSuivanteHotKey = nil
         zaapHotKey = nil
         almanaxHotKey = nil
+        marquerLanceurHotKey = nil
         chasseHotKey = .defaultChasse
         quetesHotKey = .defaultQuetes
         bossHotKey = .defaultBoss
@@ -581,6 +600,7 @@ final class Preferences: ObservableObject {
         .optionnel("zoneChasse", \.zoneChasse),
         .optionnel("zoneQuetes", \.zoneQuetes),
         .optionnel("zoneVie", \.zoneVie),
+        .optionnel("zoneSurvol", \.zoneSurvol),
         .optionnel("zoneTchat", \.zoneTchat),
         .facultatif("killFrozenClients", \.killFrozenClients),
         .optionnel("lastArrangement", \.lastArrangement),
@@ -607,6 +627,9 @@ final class Preferences: ObservableObject {
         .optionnel("bossHotKey", \.bossHotKey),
         .optionnel("quetesHotKey", \.quetesHotKey),
         .optionnel("almanaxHotKey", \.almanaxHotKey),
+        .optionnel("marquerLanceurHotKey", \.marquerLanceurHotKey),
+        .facultatif("forgemagieActive", \.forgemagieActive),
+        .facultatif("harebourgVisee", \.harebourgVisee),
         .facultatif("bossChoisi", \.bossChoisi),
         .optionnel("nomsBossChoisi", \.nomsBossChoisi),
         .facultatif("lieuxFavoris", \.lieuxFavoris),
@@ -629,6 +652,7 @@ final class Preferences: ObservableObject {
         .facultatif("quetesDecoches", \.quetesDecoches),
         .facultatif("quetesCochesLues", \.quetesCochesLues),
         .facultatif("quetesRessourcesCochees", \.quetesRessourcesCochees),
+        .facultatif("objetsFM", \.objetsFM),
         .facultatif("zaapsVueCarte", \.vuesCartes),
         .boutonsMasques("boutonsMasques"),
     ]

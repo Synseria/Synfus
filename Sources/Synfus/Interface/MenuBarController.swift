@@ -86,6 +86,10 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             icone: BoutonBarre.chasse.symbole).state = ChassePanel.shared.ouvert ? .on : .off
         add(to: menu, title: BoutonBarre.almanax.libelle, action: #selector(openAlmanax), raccourci: prefs.almanaxHotKey,
             icone: BoutonBarre.almanax.symbole)
+        if prefs.forgemagieActive {
+            add(to: menu, title: BoutonBarre.forgemagie.libelle, action: #selector(openForgemagie), raccourci: nil,
+                icone: BoutonBarre.forgemagie.symbole).state = ForgemagiePanel.shared.ouvert ? .on : .off
+        }
         add(to: menu, title: L("menu.boss"), action: #selector(openBoss), raccourci: prefs.bossHotKey,
             icone: BoutonBarre.boss.symbole).state = BossPanel.shared.ouvert ? .on : .off
         menu.addItem(.separator())
@@ -304,6 +308,10 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     @objc private func openAlmanax() {
         PalettePanel.shared.basculerAlmanax()
+    }
+
+    @objc private func openForgemagie() {
+        ForgemagiePanel.shared.basculer()
     }
 
     @objc private func openBoss() {

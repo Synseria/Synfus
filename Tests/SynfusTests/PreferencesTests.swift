@@ -482,6 +482,26 @@ struct PreferencesTests {
         #expect(prefs.characterOrder == ["Alpha", "Beta"])
     }
 
+    @Test("Les aides expérimentales sont éteintes au départ et après la reprise de la visée automatique")
+    func aidesExperimentales() {
+        let neuves = Preferences.forTesting(store: StockageEnMemoire())
+        #expect(!neuves.harebourgVisee && !neuves.forgemagieActive)
+        let ancien = #"{"characterOrder":[],"hotKeys":[],"barVisible":true,"showNumbers":true,"slotCount":5,"defaultsVersion":12,"harebourgVisee":true}"#
+        let store = StockageMemoire([Preferences.key: Data(ancien.utf8)])
+        let prefs = Preferences.forTesting(store: store)
+        #expect(!prefs.harebourgVisee && !prefs.forgemagieActive)
+        prefs.marquerLanceurHotKey = HotKey(keyCode: 46, modifiers: 2048)
+        #expect(prefs.raccourciVisee == nil)
+        prefs.harebourgVisee = true
+        let relues = Preferences.forTesting(store: store)
+        #expect(relues.harebourgVisee && !relues.forgemagieActive)
+        #expect(relues.raccourciVisee == prefs.marquerLanceurHotKey)
+        relues.harebourgVisee = false
+        relues.forgemagieActive = true
+        let finales = Preferences.forTesting(store: store)
+        #expect(!finales.harebourgVisee && finales.forgemagieActive)
+    }
+
     @Test("Une sauvegarde illisible ramène aux valeurs par défaut")
     func sauvegardeIllisible() {
         let store = StockageMemoire([Preferences.key: Data("pas du JSON".utf8)])
@@ -506,15 +526,23 @@ struct PreferencesTests {
     /// défauts dépendent du type de clavier de la machine.
     private static let themeEmpreinte = Jetons.Theme(teinte: 200, fond: .teinte(34), suivreLeSysteme: false, clarte: 600)
 
+    /// Un objet de forgemagie épinglé, sa Vitalité visée à 50.
+    private static let ailesEpinglees = ObjetFMEpingle(
+        objet: ObjetConnu(id: 8919, noms: ["fr": "Ailes"], niveau: 30, icone: 17022, jets: [.init(effet: 125, min: 36, max: 45)]),
+        cibles: [125: 50])
+
     private static let empreinte = """
     {"advanceModifier":"option","advanceOnClick":true,
      "arrangeHotKey":{"keyCode":40,"modifiers":256},"attentionAction":"focus",
      "autoCenterBar":false,"barOnlyWithDofus":true,"panneauxSeulementDofus":false,"barOriginX":120.5,"barOriginY":640,
      "barVisible":false,"bossChoisi":"kimbo","nomsBossChoisi":{"fr":"Bouftou Royal"},
+     "objetsFM":[{"objet":{"id":8919,"noms":{"fr":"Ailes"},"niveau":30,"icone":17022,"jets":[{"effet":125,"min":36,"max":45}]},"cibles":{"125":50}}],
+     "harebourgVisee":true,
+     "marquerLanceurHotKey":{"keyCode":46,"modifiers":2048},
      "boutonsMasques":["quetes","boss","chasse","palette"],"characterOrder":["Amarine","Nelo"],
      "chasseHotKey":{"keyCode":5,"modifiers":2048},
      "cycleNext":{"keyCode":122,"modifiers":0},"cyclePrevious":{"keyCode":120,"modifiers":0},
-     "defaultsVersion":9,"equipeSuivanteHotKey":{"keyCode":17,"modifiers":256},
+     "defaultsVersion":13,"forgemagieActive":false,"equipeSuivanteHotKey":{"keyCode":17,"modifiers":256},
      "etiquettes":{"1:-78,-41":"Fri 1"},"lieuxFavoris":["lieu:2738"],"pnjsFavoris":["pnj:6309"],
      "paletteHotKey":{"keyCode":47,"modifiers":256},"paletteRecents":["/zaap 5,7"],"paletteTri":"type",
      "paletteFrequentation":{"lieu:2738":{"dernier":12,"fois":3}},"quetesEpinglees":[18,42],"quetesEtape":{"18":2},
@@ -551,6 +579,8 @@ struct PreferencesTests {
 
     /// Vérifie que `prefs` porte exactement les valeurs de `empreinte`.
     private func porteLEmpreinte(_ prefs: Preferences) {
+        #expect(prefs.harebourgVisee)
+        #expect(prefs.marquerLanceurHotKey == HotKey(keyCode: 46, modifiers: 2048))
         #expect(prefs.characterOrder == ["Amarine", "Nelo"])
         #expect(prefs.hotKeys == Self.raccourcisEmpreinte)
         #expect(prefs.cycleNext == HotKey(keyCode: 122, modifiers: 0))
@@ -621,6 +651,7 @@ struct PreferencesTests {
         #expect(prefs.quetesDecoches == ["18": [103]])
         #expect(prefs.quetesCochesLues == ["18": [104]])
         #expect(prefs.quetesRessourcesCochees == ["18": [1747]])
+        #expect(prefs.objetsFM == [Self.ailesEpinglees])
         #expect(prefs.chasseHotKey == HotKey(keyCode: 5, modifiers: 2048))
         #expect(prefs.bossChoisi == .special(.kimbo))
         #expect(prefs.nomsBossChoisi == ["fr": "Bouftou Royal"])
@@ -702,11 +733,14 @@ struct PreferencesTests {
         prefs.quetesDecoches = ["18": [103]]
         prefs.quetesCochesLues = ["18": [104]]
         prefs.quetesRessourcesCochees = ["18": [1747]]
+        prefs.objetsFM = [Self.ailesEpinglees]
         prefs.chasseHotKey = HotKey(keyCode: 5, modifiers: 2048)
         prefs.quetesHotKey = nil
         prefs.bossHotKey = nil
         prefs.bossChoisi = .special(.kimbo)
         prefs.nomsBossChoisi = ["fr": "Bouftou Royal"]
+        prefs.harebourgVisee = true
+        prefs.marquerLanceurHotKey = HotKey(keyCode: 46, modifiers: 2048)
         prefs.boutonsMasques = [.palette, .chasse, .boss, .quetes]
         prefs.lireCombatDerriere = true
         prefs.vuesCartes = false
@@ -733,8 +767,8 @@ struct PreferencesTests {
         let attendu = """
         {"advanceModifier":"fn","advanceOnClick":false,"attentionAction":"highlight",
          "autoCenterBar":true,"barOnlyWithDofus":false,"panneauxSeulementDofus":true,"panneauxPlies":{},"barVisible":true,"bossChoisi":"harebourg",
-         "boutonsMasques":[],"characterOrder":[],
-         "defaultsVersion":9,"equipes":[],"etiquettes":{},"hotKeys":[null],"inviteFormat":"/invite %nom","inviteGroupee":false,
+         "boutonsMasques":[],"characterOrder":[],"harebourgVisee":false,
+         "defaultsVersion":13,"forgemagieActive":false,"equipes":[],"etiquettes":{},"hotKeys":[null],"inviteFormat":"/invite %nom","inviteGroupee":false,
          "killFrozenClients":true,"lireCombat":false,"aideHuppermage":true,"lireCombatDerriere":false,"lirePosition":false,"menuBarIcon":"logo","iconeApp":{"motif":"oeuf","fond":"transparent"},"theme":{"teinte":260,"fond":{"accorde":{}},"suivreLeSysteme":true,"clarte":200,"clarteClaire":200,"clarteSombre":800},
          "reduirePersosInactifs":false,"showClasses":true,"showNumbers":true,"showPreviewOnHover":false,
          "signalerBascule":true,"zaapAuto":false,
@@ -742,7 +776,7 @@ struct PreferencesTests {
          "lieuxFavoris":[],"pnjsFavoris":[],"paletteRecents":[],"paletteTri":"auto","paletteFrequentation":{},"quetesEpinglees":[],"quetesEtape":{},
          "quetesValides":{},"quetesMasquerObjets":false,
          "quetesCompact":true,"quetesConsigne":true,"quetesVignettes":false,
-         "quetesEnCours":{},"quetesCocherSuivi":true,"quetesDecoches":{},"quetesCochesLues":{},"quetesRessourcesCochees":{}}
+         "quetesEnCours":{},"quetesCocherSuivi":true,"quetesDecoches":{},"quetesCochesLues":{},"quetesRessourcesCochees":{},"objetsFM":[]}
         """
         #expect(canonique(store.donnees(pour: Preferences.key)) == canonique(Data(attendu.utf8)))
     }
@@ -1033,13 +1067,15 @@ extension PreferencesTests {
 extension PreferencesTests {
     @Test("Les boutons montrés gardent l'ordre de la barre")
     func boutonsAffiches() {
-        #expect(BoutonBarre.affiches(sauf: []) == BoutonBarre.allCases)
-        #expect(BoutonBarre.affiches(sauf: [.palette, .quetes])
-                == [.boss, .chasse, .almanax, .rangement, .passageAuto])
+        #expect(!BoutonBarre.affiches(sauf: [], forgemagieActive: false).contains(.forgemagie))
+        #expect(!BoutonBarre.affiches(sauf: [.forgemagie], forgemagieActive: true).contains(.forgemagie))
+        #expect(BoutonBarre.affiches(sauf: [], forgemagieActive: true) == BoutonBarre.allCases)
+        #expect(BoutonBarre.affiches(sauf: [.palette, .quetes], forgemagieActive: true)
+                == [.boss, .chasse, .almanax, .forgemagie, .rangement, .passageAuto])
         // L'almanax suit la chasse et se montre d'office, même sur une sauvegarde d'avant lui.
-        let ordre = BoutonBarre.affiches(sauf: [])
+        let ordre = BoutonBarre.affiches(sauf: [], forgemagieActive: true)
         #expect(ordre.firstIndex(of: .almanax) == ordre.firstIndex(of: .chasse)! + 1)
-        #expect(BoutonBarre.affiches(sauf: [.almanax]) == BoutonBarre.allCases.filter { $0 != .almanax })
+        #expect(BoutonBarre.affiches(sauf: [.almanax], forgemagieActive: true) == BoutonBarre.allCases.filter { $0 != .almanax })
     }
 
     @Test("Chaque bouton a son dessin, et « map » reste à la page Carte")
