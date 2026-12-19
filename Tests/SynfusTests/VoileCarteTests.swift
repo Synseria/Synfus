@@ -4,6 +4,7 @@ import Foundation
 import Testing
 @testable import Synfus
 
+@MainActor
 @Suite struct VoileCarteTests {
     /// Échantillonné finement, le voile ne saute nulle part et sa pente change sans à-coup : un
     /// creux en pointe (pente qui s'inverse d'un coup) se voit comme une ligne.

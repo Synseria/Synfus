@@ -333,13 +333,14 @@ struct QueteVue: View {
     /// dans la colonne de « Tout copier », qui pointe vers le bas, là où le détail s'ouvre.
     private func deplier(_ sujet: OuTrouver.Sujet) -> some View {
         let deplie = deplies.contains(sujet)
+        let decalage = metriques.texte.taille / 3
         return BoutonEnTete(icone: deplie ? "chevron.up" : "chevron.down",
                             aide: sujet.estUnMonstre ? L("ouTrouver.aide.monstre") : L("ouTrouver.aide.objet"), discret: true) {
             if deplie { deplies.remove(sujet) } else { deplies.insert(sujet) }
         }
         // Sans hauteur, centré sur le milieu des minuscules : la ligne garde celle de son texte.
         .frame(height: 0)
-        .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + metriques.texte.taille / 3 }
+        .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + decalage }
     }
 
     /// `retrait` : sous le texte de la ligne, pas sous son icône ; `nom` : celui de l'objet, quand la

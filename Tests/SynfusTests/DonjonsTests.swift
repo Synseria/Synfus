@@ -104,7 +104,8 @@ struct DonjonsTests {
         #expect(boss.sousTitre == "\(L("palette.boss", "Donjon du Comte Harebourg")) · \(niveau)")
         // Sans niveau connu, le sous-titre ne bouge pas.
         #expect(RecherchePalette.avecNiveau("Boss · Kimbo", nil) == "Boss · Kimbo")
-        #expect(RecherchePalette.avecNiveau("", try #require(try Self.donjons().donjon(id: 71))) == niveau)
+        let harebourg = try #require(try Self.donjons().donjon(id: 71))
+        #expect(RecherchePalette.avecNiveau("", harebourg) == niveau)
     }
 
     @Test("Vue Donjons au repos : les donjons de la carte seuls ; en recherche, leurs boss, sur la ligne du donjon — et plus parmi les créatures")
