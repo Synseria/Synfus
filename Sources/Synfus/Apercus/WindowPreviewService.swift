@@ -20,6 +20,11 @@ final class WindowPreviewService: ObservableObject {
     @Published private(set) var previews: [String: NSImage] = [:]
     /// Autorisation « Enregistrement de l'écran ».
     @Published private(set) var authorized = CGPreflightScreenCaptureAccess()
+
+    #if DEBUG
+    /** Captures de la doc : les panneaux se dessinent comme autorisés **/
+    func autoriserPourCaptures() { authorized = true }
+    #endif
     /// Persos pour lesquels aucune fenêtre capturable n'a été retrouvée, exposé
     /// dans l'onglet Diagnostic : l'appariement par titre est une hypothèse.
     @Published private(set) var unmatched: Set<String> = []

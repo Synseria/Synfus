@@ -1,3 +1,4 @@
+import AppKit
 import Combine
 import Foundation
 
@@ -12,11 +13,17 @@ final class AideBoss: ObservableObject {
     @Published private(set) var suivi = SuiviConfusion()
     @Published private(set) var tours = ToursCombat()
     @Published private(set) var session = SessionBoss()
+    /// La case de chaque lanceur contre le Comte, pivot de la visée (`ViseePanel`).
+    @Published private(set) var visee = ViseeHarebourg()
     /// La fiche DofusDB de chaque boss déjà demandée, par monstre (`chargerFiche`).
     @Published private(set) var fiches: [Int: FicheCombat] = [:]
 
     /// Le dernier état de combat vu de chaque perso.
     private var combatsVus: [String: EtatCombat] = [:]
+    /// Un tour (le sien ou celui d'un autre) vu depuis le dernier nouveau combat :
+    /// le placement suivant en ouvre un autre ; d'ici là, un placement lu chez un
+    /// autre perso est celui du même combat.
+    private var combatEngage = true
     private var abonnement: AnyCancellable?
     private var abonnementSalle: AnyCancellable?
     private var abonnementDonjons: AnyCancellable?
@@ -127,6 +134,11 @@ final class AideBoss: ObservableObject {
         suivi.vie(vie, perso: perso, le: Date())
     }
 
+    func recevoirSurvol(_ lignes: [String]) {
+        guard boss == .special(.harebourg), let vie = Harebourg.vieDuComte(survol: lignes) else { return }
+        suivi.vieComte(vie, le: Date())
+    }
+
     func recevoirTchat(_ lignes: [String], perso: String) {
         switch boss.special {
         case .harebourg:
@@ -145,7 +157,16 @@ final class AideBoss: ObservableObject {
             let avant = combatsVus[perso]
             // Un placement ouvre un combat. Pas une première lecture en combat :
             // chaque perso est lu quand il passe devant, souvent bien après.
-            if etat == .placement, avant != .placement { session = SessionBoss() }
+            if case .monTour = etat { combatEngage = true }
+            if etat == .pasMonTour { combatEngage = true }
+            // Une fois par combat : tant qu'aucun tour n'a été vu, un autre placement est le même.
+            if etat == .placement, avant != .placement, combatEngage {
+                combatEngage = false
+                // Tous les persos : un perso jamais vu en placement garderait ce qu'il avait.
+                session = SessionBoss()
+                visee = ViseeHarebourg()
+                suivi.nouveauCombat()
+            }
             suivi.combat(perso, avant: avant, apres: etat, le: maintenant)
             tours.combat(perso, avant: avant, apres: etat)
         }
@@ -163,6 +184,24 @@ final class AideBoss: ObservableObject {
 
     func choisir(_ confusion: Harebourg.Confusion?) { pourLePersoDevant { suivi.choisir(confusion, perso: $0) } }
 
+    /// Le raccourci « Marquer ma case » : la case sous le pointeur devient le
+    /// pivot de la visée du perso devant. Rien à marquer (pas de grille, pointeur
+    /// hors du jeu) : le bip du système, la raison est au Diagnostic.
+    func marquerLanceur() {
+        guard let (perso, position) = ViseePanel.shared.caseSousLePointeur() else { return NSSound.beep() }
+        marquer(position, perso: perso)
+    }
+
+    /// Une autre grille : les cases des pivots ne désignent plus les mêmes.
+    func oublierPivots() { visee = ViseeHarebourg() }
+
+    /// Le pivot de la visée : marqué au raccourci, ou trouvé sur l'écran.
+    func marquer(_ position: GrilleIso.Case, perso: String) {
+        guard visee.lanceur(perso) != position else { return }
+        visee.marquer(position, perso: perso)
+        ViseePanel.shared.revoir()
+    }
+
     func corrigerTour(_ pas: Int) { pourLePersoDevant { tours.corriger(pas, perso: $0) } }
 
     /// Ce que le combat en cours a laissé : un tour compté, ou une note.
@@ -171,6 +210,7 @@ final class AideBoss: ObservableObject {
     /// Repartir d'un panneau propre quand Synfus n'a pas lu le placement.
     func nouveauCombat() {
         session = SessionBoss()
+        suivi.nouveauCombat()
         pourLePersoDevant { tours.recommencer(perso: $0) }
     }
 

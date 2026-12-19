@@ -8,6 +8,8 @@ struct HarebourgVue: View {
     @ObservedObject private var aide = AideBoss.shared
     @ObservedObject private var lecteur = LecteurEcran.shared
     @ObservedObject private var previews = WindowPreviewService.shared
+    @ObservedObject private var prefs = Preferences.shared
+    @ObservedObject private var calque = ViseePanel.shared
     @State private var regleDepliee = false
     // periphery:ignore - lu par son `$` (le dépliable), que Periphery ne voit pas
     @State private var attenteDepliee = false
@@ -21,6 +23,13 @@ struct HarebourgVue: View {
         // Sans lecture possible, rien à réserver : pas de blanc au-dessus des contrôles.
         if previews.authorized || aide.estimation != nil {
             reponse.frame(minHeight: Self.hauteurSchema, alignment: .leading)
+        }
+        if let comte = aide.suivi.comte { vieDuComte(comte) }
+        // La visée allumée qui ne dessine pas dit pourquoi, là où le joueur regarde.
+        if prefs.harebourgVisee, let raison = calque.inactive, raison != .reglage {
+            Label(L("boss.visee.attente", ViseePanel.libelle(raison)), systemImage: "scope")
+                .font(Jetons.typoMeta.font)
+                .foregroundStyle(Color.jeton(\.encre3))
         }
         coups
         aLaMain
@@ -42,6 +51,37 @@ struct HarebourgVue: View {
             TexteDeDetail(texte: impair ? L("boss.harebourg.impair") : L("boss.harebourg.pair"))
         }
     }
+
+    /// La vie du Comte lue au survol : son pourcentage s'il est écrit, sinon
+    /// ses points et leur part du maximum lu, ou à défaut de celui que DofusDB
+    /// lui donne au plus haut grade — indicatif, d'où le « ≈ ». Pâlie quand la
+    /// lecture vieillit : il a pu perdre des points depuis.
+    private func vieDuComte(_ comte: SuiviConfusion.VieComte) -> some View {
+        TimelineView(.periodic(from: .now, by: 5)) { contexte in
+            let ancienne = contexte.date.timeIntervalSince(comte.le) > Self.fraicheurComte
+            Group {
+                switch comte.vie {
+                case .pourcentage(let valeur):
+                    Text(L("boss.comte.vie.pourcentage", Int(valeur)))
+                case .points(let actuels, let max?):
+                    Text(L("boss.comte.vie.part", actuels.formatted(), Int((Double(actuels) / Double(max) * 100).rounded())))
+                case .points(let actuels, nil):
+                    if let max = aide.fiches[Boss.harebourg.monstre]?.vie, max > 0, actuels <= max {
+                        Text(L("boss.comte.vie.estimee", actuels.formatted(), Int((Double(actuels) / Double(max) * 100).rounded())))
+                    } else {
+                        Text(L("boss.comte.vie", actuels.formatted()))
+                    }
+                }
+            }
+            .font(Jetons.typoMeta.font)
+            .monospacedDigit()
+            .foregroundStyle(Color.jeton(ancienne ? \.encre3 : \.encre2))
+            .help(L("boss.comte.vie.aide"))
+        }
+    }
+
+    /// Au-delà, la vie du Comte lue au survol se montre pâlie.
+    private static let fraicheurComte: TimeInterval = 10
 
     // MARK: - Où viser
 
@@ -217,28 +257,14 @@ struct SchemaVisee: View {
         return (a, CGPoint(x: taille.width / 2, y: taille.height / 2))
     }
 
-    private static func point(_ x: Int, _ y: Int, a: CGFloat, centre: CGPoint) -> CGPoint {
-        CGPoint(x: centre.x + CGFloat(x - y) * a, y: centre.y + CGFloat(x + y) * a / 2)
-    }
-
     private static func losange(_ x: Int, _ y: Int, a: CGFloat, centre: CGPoint) -> Path {
-        let p = Self.point(x, y, a: a, centre: centre)
-        var chemin = Path()
-        chemin.move(to: CGPoint(x: p.x, y: p.y - a / 2))
-        chemin.addLine(to: CGPoint(x: p.x + a, y: p.y))
-        chemin.addLine(to: CGPoint(x: p.x, y: p.y + a / 2))
-        chemin.addLine(to: CGPoint(x: p.x - a, y: p.y))
-        chemin.closeSubpath()
-        return chemin
+        Path { $0.addLines(GrilleIso.losange(x, y, a: a, centre: centre)); $0.closeSubpath() }
     }
 
     /// La case sous un point de la grille, bornée au rayon dessiné.
     private static func cellule(de localisation: CGPoint, taille: CGSize) -> (x: Int, y: Int) {
         let (a, centre) = Self.geometrie(taille)
-        let u = (localisation.x - centre.x) / a        // x − y
-        let v = (localisation.y - centre.y) / (a / 2)  // x + y
-        let x = Int(((u + v) / 2).rounded())
-        let y = Int(((v - u) / 2).rounded())
+        let (x, y) = GrilleIso.caseSous(localisation, a: a, centre: centre)
         return (max(-Self.rayon, min(Self.rayon, x)), max(-Self.rayon, min(Self.rayon, y)))
     }
 
@@ -258,8 +284,8 @@ struct SchemaVisee: View {
                         with: .color(Color.jeton(\.danger)), lineWidth: Jetons.epaisseurFocus)
         if visee != cible {
             var trait = Path()
-            trait.move(to: Self.point(visee.x, visee.y, a: a, centre: centre))
-            trait.addLine(to: Self.point(cible.x, cible.y, a: a, centre: centre))
+            trait.move(to: GrilleIso.projeter(visee.x, visee.y, a: a, centre: centre))
+            trait.addLine(to: GrilleIso.projeter(cible.x, cible.y, a: a, centre: centre))
             contexte.stroke(trait, with: .color(Color.jeton(\.encre2)),
                             style: StrokeStyle(lineWidth: Jetons.epaisseurFilet, dash: [Jetons.epaisseurFocus, Jetons.epaisseurFocus]))
         }

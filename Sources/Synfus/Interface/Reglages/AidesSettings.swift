@@ -5,11 +5,22 @@ import SynseriaDesign
 struct AidesSettings: View {
     @ObservedObject private var modele = ChasseModele.shared
     @ObservedObject private var previews = WindowPreviewService.shared
+    @ObservedObject private var prefs = Preferences.shared
 
     var body: some View {
         PageReglages {
             Bloc(L("chasse.titre")) {
                 indices
+            }
+            Bloc(L("reglages.experiences")) {
+                Text(L("reglages.experiences.avertissement")).foregroundStyle(Color.jeton(\.encre2)).rangee()
+                LigneInterrupteur(titre: L("forgemagie.titre"), aide: L("reglages.experiences.fm"),
+                                  isOn: Binding(get: { prefs.forgemagieActive }, set: { active in
+                                      prefs.forgemagieActive = active
+                                      if !active, ForgemagiePanel.shared.ouvert { ForgemagiePanel.shared.fermer() }
+                                  }))
+                LigneInterrupteur(titre: L("reglages.experiences.visee"), aide: L("boss.visee.aide"),
+                                  isOn: $prefs.harebourgVisee)
             }
             Bloc(L("boss.titre")) {
                 ForEach(Boss.allCases, id: \.self) { boss in

@@ -2,9 +2,10 @@ import Foundation
 
 /// Les gestes de Synfus que la palette sait faire, tapés en toutes lettres.
 enum ActionPalette: Equatable, Sendable {
-    case rangerFenetres, lancerSession, equipeSuivante, inviterEquipe, quetes, chasse, reglages
+    case rangerFenetres, lancerSession, equipeSuivante, inviterEquipe, quetes, chasse, forgemagie, reglages
 
-    static let toutes: [ActionPalette] = [.rangerFenetres, .lancerSession, .equipeSuivante, .inviterEquipe, .quetes, .chasse, .reglages]
+    static let toutes: [ActionPalette] = [.rangerFenetres, .lancerSession, .equipeSuivante, .inviterEquipe, .quetes, .chasse,
+                                          .forgemagie, .reglages]
 
     var titre: String {
         switch self {
@@ -14,6 +15,7 @@ enum ActionPalette: Equatable, Sendable {
         case .inviterEquipe: return L("palette.action.inviter")
         case .quetes: return L("palette.action.quetes")
         case .chasse: return L("palette.action.chasse")
+        case .forgemagie: return L("palette.action.forgemagie")
         case .reglages: return L("palette.action.reglages")
         }
     }
@@ -261,6 +263,7 @@ struct PersoPalette: Equatable, Sendable {
 
 /// Ce que la recherche doit savoir du monde, figé à l'ouverture.
 struct ContextePalette: Sendable {
+    var forgemagieActive = false
     var langue: Langue = .fr
     /// Le perso dont la position est celle-ci : d'où partent les trajets.
     var perso: String?
@@ -518,7 +521,7 @@ enum RecherchePalette {
     /// Les gestes et les dernières copies : ce que `tout` ajoute aux zaaps,
     /// lieux, quêtes et PNJ.
     static func divers(_ contexte: ContextePalette) -> [EntreePalette] {
-        let actions = ActionPalette.toutes.map {
+        let actions = ActionPalette.toutes.filter { $0 != .forgemagie || contexte.forgemagieActive }.map {
             EntreePalette(id: "action:\($0)", genre: .action, titre: $0.titre, effet: .action($0))
         }
         return actions + recents(contexte)

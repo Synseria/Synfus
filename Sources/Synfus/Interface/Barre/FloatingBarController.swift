@@ -66,7 +66,7 @@ final class FloatingBarController: NSObject {
     private func conceal() {
         panel?.orderOut(nil)
         PreviewPanelController.shared.hideAnchored()
-        InfobulleBarre.shared.cacher()
+        InfobulleFlottante.shared.cacher()
     }
 
     /// La barre peut être réservée aux moments où Dofus est devant. Synfus

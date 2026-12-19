@@ -56,6 +56,11 @@ struct ZoneEcran: Codable, Equatable, Sendable {
     /// l'agrandit souvent : le tracé du Diagnostic suit.
     static let tchatParDefaut = ZoneEcran(x: 0.013, y: 0.845, largeur: 0.375, hauteur: 0.13)
 
+    /// Le panneau du combattant survolé, qui prend la place de la barre de
+    /// sorts : nom, « 4 162 / 4 162 (100%) », caractéristiques. Mesuré sur une
+    /// capture (contenu de 2000 × 1234 px).
+    static let survolParDefaut = ZoneEcran(x: 0.467, y: 0.883, largeur: 0.33, hauteur: 0.11)
+
     /// Le contenu entier : la capture du calibrage, et celle qu'on découpe
     /// quand plusieurs zones sont dues au même tour (`PlanCapture.entiere`).
     static let entiere = ZoneEcran(x: 0, y: 0, largeur: 1, hauteur: 1)
@@ -99,6 +104,34 @@ struct ZoneEcran: Codable, Equatable, Sendable {
                y: contenu.minY + zone.minY * contenu.height,
                width: zone.width * contenu.width,
                height: zone.height * contenu.height)
+    }
+
+    /// Le contenu en coordonnées globales AX (origine en haut à gauche de
+    /// l'écran principal, y vers le bas), d'après le cadre de la fenêtre.
+    static func contenuAX(fenetreAX: CGRect, barreTitre: CGFloat, pleinEcran: Bool) -> CGRect {
+        contenu(fenetre: fenetreAX.size, barreTitre: barreTitre, pleinEcran: pleinEcran)
+            .offsetBy(dx: fenetreAX.minX, dy: fenetreAX.minY)
+    }
+
+    /// Un point de l'écran tel qu'AppKit le donne (`NSEvent.mouseLocation` :
+    /// origine en bas de l'écran principal, y vers le haut) en fraction du
+    /// contenu ; `nil` hors du contenu.
+    static func fraction(pointEcran: CGPoint, fenetreAX: CGRect, hauteurPrincipale: CGFloat,
+                         barreTitre: CGFloat, pleinEcran: Bool) -> CGPoint? {
+        let contenu = contenuAX(fenetreAX: fenetreAX, barreTitre: barreTitre, pleinEcran: pleinEcran)
+        let ax = CGPoint(x: pointEcran.x, y: LayoutComputer.flipY(pointEcran.y, hauteurPrincipale: hauteurPrincipale))
+        let f = CGPoint(x: (ax.x - contenu.minX) / contenu.width, y: (ax.y - contenu.minY) / contenu.height)
+        guard (0..<1).contains(f.x), (0..<1).contains(f.y) else { return nil }
+        return f
+    }
+
+    /// Le cadre AppKit du contenu (origine en bas à gauche) : là où poser une
+    /// fenêtre qui le recouvre exactement.
+    static func cadreAppKit(fenetreAX: CGRect, hauteurPrincipale: CGFloat,
+                            barreTitre: CGFloat, pleinEcran: Bool) -> CGRect {
+        let contenu = contenuAX(fenetreAX: fenetreAX, barreTitre: barreTitre, pleinEcran: pleinEcran)
+        return CGRect(x: contenu.minX, y: LayoutComputer.flipY(contenu.maxY, hauteurPrincipale: hauteurPrincipale),
+                      width: contenu.width, height: contenu.height)
     }
 
     /// Pixels par point pour ramener le contenu à `reference`, sans dépasser

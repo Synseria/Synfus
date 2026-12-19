@@ -108,4 +108,78 @@ struct RealCaptureTests {
             #expect(noms == attendues.split(separator: "|").map(String.init))
         }
     }
+
+    /// `SYNFUS_PLATEAU=<capture d'un combat>` : la grille et la case du perso
+    /// actif retrouvées sans calibrage (`PlateauCombat`), en pixels de l'image
+    /// réduite ; `SYNFUS_PLATEAU_A=<demi-largeur en fraction de la hauteur>`
+    /// vérifie la taille de case à 3 % près.
+    @Test("Le plateau d'une capture de combat", .enabled(if: ProcessInfo.processInfo.environment["SYNFUS_PLATEAU"] != nil))
+    func plateauSurCaptureReelle() throws {
+        let env = ProcessInfo.processInfo.environment
+        let chemin = try #require(env["SYNFUS_PLATEAU"])
+        let capture = try #require(SimulationCapture.charger(chemin))
+        let image = try #require(ImageRVB(cgImage: capture))
+        let grille = try #require(PlateauCombat.grille(image))
+        let active = PlateauCombat.caseActive(image, grille: grille)
+        let centre = active.map { GrilleIso.projeter($0.x, $0.y, a: CGFloat(grille.a), centre: grille.centre) }
+        let chevron = PlateauCombat.caseActive(image, grille: grille, chevronsSeuls: true)
+            .map { GrilleIso.projeter($0.x, $0.y, a: CGFloat(grille.a), centre: grille.centre) }
+        Sortie.dire("image \(image.width) × \(image.height) : a = \(grille.a) px (\(grille.a / Double(image.height)) de la hauteur), "
+                    + "centre \(grille.centre), case active \(centre.map { "\($0)" } ?? "—"), chevrons seuls \(chevron.map { "\($0)" } ?? "—")")
+        if let attendu = env["SYNFUS_PLATEAU_A"].flatMap(Double.init) {
+            #expect(abs(grille.a / Double(image.height) / attendu - 1) < 0.03)
+        }
+    }
+
+    /// `SYNFUS_PORTEE=<sans sort>:<sort préparé>` : la portée lue sur deux
+    /// captures du même plateau, la grille cherchée sur la première.
+    @Test("La portée d'un sort sur deux captures", .enabled(if: ProcessInfo.processInfo.environment["SYNFUS_PORTEE"] != nil))
+    func porteeSurCapturesReelles() throws {
+        let chemins = try #require(ProcessInfo.processInfo.environment["SYNFUS_PORTEE"]).split(separator: ":").map(String.init)
+        #expect(chemins.count == 2)
+        var images: [ImageRVB] = []
+        for chemin in chemins {
+            let capture = try #require(SimulationCapture.charger(chemin))
+            images.append(try #require(ImageRVB(cgImage: capture)))
+        }
+        let trouvee = PlateauCombat.grille(images[0]) ?? PlateauCombat.grille(images[1])
+        let grille = try #require(trouvee)
+        var portee = PorteeSort()
+        portee.lire(PorteeSort.mesurer(images[0], grille: grille))
+        portee.lire(PorteeSort.mesurer(images[1], grille: grille))
+        let compte = Dictionary(grouping: portee.teintes.values, by: { "\($0)" }).mapValues(\.count)
+        Sortie.dire("a = \(grille.a) px, centre \(grille.centre) : \(compte.sorted { $0.key < $1.key })")
+        let foncees = portee.teintes.filter { $0.value == .portee }.keys.sorted { ($0.x, $0.y) < ($1.x, $1.y) }
+        Sortie.dire("foncées : \(foncees.map { "(\($0.x),\($0.y))" }.joined(separator: " "))")
+    }
+
+    /// `SYNFUS_ATELIER=<capture>[:<capture>…]` : la chaîne de l'assistant de
+    /// forgemagie sur de vrais pixels, comme en jeu — OCR du contenu, atelier
+    /// retrouvé, séance (chaque capture lue deux fois, donc confirmée), runes
+    /// conseillées vers le jet parfait.
+    @Test("L'atelier de forgemagie de captures successives", .enabled(if: ProcessInfo.processInfo.environment["SYNFUS_ATELIER"] != nil))
+    func atelierSurCapturesReelles() async throws {
+        let chemins = try #require(ProcessInfo.processInfo.environment["SYNFUS_ATELIER"]).split(separator: ":").map(String.init)
+        // Celui du disque, sinon téléchargé par le chemin de l'app (sans l'écrire).
+        var gardees = CatalogueFMDofusDB.gardees()
+        if gardees == nil { gardees = try await CatalogueFMDofusDB.telecharger() }
+        let catalogueGarde = try #require(gardees)
+        let catalogue = catalogueGarde.catalogue
+        Sortie.dire("catalogue : \(catalogue.effets.count) effets, \(catalogue.runes.values.joined().count) runes")
+        let moteur = MoteurOCR()
+        var suivi = SuiviFM()
+        for chemin in chemins {
+            let image = try #require(SimulationCapture.charger(chemin))
+            let atelier = try #require(AtelierFM.lire(await moteur.textes(image: image), catalogue: catalogue), "\(chemin)")
+            suivi.lu(atelier, catalogue: catalogue)
+            let fusion = suivi.lu(atelier, catalogue: catalogue)
+            let lignes = atelier.objet.lignes.map { "\(catalogue.effets[$0.effet]?.nom ?? "?") \($0.valeur)/\($0.max.map(String.init) ?? "-")" }
+            Sortie.dire("\((chemin as NSString).lastPathComponent) : reliquat \(atelier.reliquat.map { "\($0)" } ?? "—"), "
+                        + "\(lignes.joined(separator: ", ")), inconnues \(atelier.inconnues), fusion \(fusion.map { "\($0.issue)" } ?? "—")")
+            let conseils = ConseilFM.propositions(ConseilFM.Etat(objet: atelier.objet, mins: atelier.mins, reliquat: atelier.reliquat ?? 0),
+                                                  cibles: [:], catalogue: catalogue, nombre: 3)
+            Sortie.dire("  conseils : \(conseils.map { "\($0.rune.nom) → \($0.apres) (critique \($0.critique) %)" })")
+            #expect(atelier.inconnues.isEmpty)
+        }
+    }
 }

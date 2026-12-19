@@ -44,6 +44,15 @@ enum Harebourg {
             for _ in 0..<quarts { point = (point.y, -point.x) }
             return point
         }
+
+        /// Où tombe le sort visé sur `visee`, en cases depuis le lanceur : la
+        /// visée tournée de la confusion. L'inverse exact de `caseVisee`.
+        func caseAtteinte(visee: (x: Int, y: Int)) -> (x: Int, y: Int) {
+            var point = visee
+            // Un quart de tour horaire, y vers le bas : (x, y) → (−y, x).
+            for _ in 0..<quarts { point = (-point.y, point.x) }
+            return point
+        }
     }
 
     /// Où viser, par rapport à la cible vue du lanceur.
@@ -107,21 +116,70 @@ enum Harebourg {
         }
     }
 
-    /// Le cœur lu par l'OCR : « 57% », « 57 % », « 3 450 / 4 200 », « 3450 ».
+    /// Le cœur lu par l'OCR : « 57% », « 57 % », « 3 450 / 4 200 » (sur une
+    /// ligne ou à cheval), « 3450 » puis « 4200 » sur deux lignes, « 3450 ».
     /// Les milliers peuvent être séparés d'une espace (fine ou non) ou d'un
-    /// point. `nil` : rien de lisible.
+    /// point, jamais d'un saut de ligne : « 950 » puis « 4200 » ne font pas
+    /// 950 420. `nil` : rien de lisible.
+    /// « a / b », chaque nombre aux milliers séparés ou non, jamais plus : « 2 604 /
+    /// 4 200 62%) » donne 4 200, pas 420 062.
+    static var barre: Regex<(Substring, Substring, Substring)> {
+        /(\d{1,3}(?:[ \u{00A0}\u{202F}.,]\d{3})+|\d+)\s*\/\s*(\d{1,3}(?:[ \u{00A0}\u{202F}.,]\d{3})+|\d+)/
+    }
+
     static func vie(_ lignes: [String]) -> Vie? {
-        let texte = lignes.joined(separator: " ")
+        let texte = lignes.joined(separator: "\n")
         if let match = texte.firstMatch(of: /(\d{1,3})\s*%/), let valeur = Double(match.1), valeur <= 100 {
             return .pourcentage(valeur)
         }
-        let nombres = texte.matches(of: /\d{1,3}(?:[ \u{00A0}\u{202F}.,]\d{3})+|\d+/).compactMap { entier($0.output) }
-        if let barre = texte.firstMatch(of: /(\d[\d \u{00A0}\u{202F}.,]*)\s*\/\s*(\d[\d \u{00A0}\u{202F}.,]*)/),
+        if let barre = texte.firstMatch(of: Self.barre),
            let actuels = entier(barre.1), let max = entier(barre.2), max > 0 {
             return .points(actuels: actuels, max: max)
         }
+        let seuls = lignes.map(nombreSeul)
+        if let premier = seuls.firstIndex(where: { $0 != nil }), let actuels = seuls[premier], premier + 1 < seuls.count,
+           let max = seuls[premier + 1], max >= maxPlancher, actuels <= max {
+            return .points(actuels: actuels, max: max)
+        }
+        let nombres = texte.matches(of: /\d{1,3}(?:[ \u{00A0}\u{202F}.,]\d{3})+|\d+/).compactMap { entier($0.output) }
         guard let actuels = nombres.first, actuels > 0 else { return nil }
         return .points(actuels: actuels, max: nil)
+    }
+
+    /// Sous le cœur, le jeu écrit les PA et les PM (« 12 », « 5 ») : une ligne
+    /// qui suit les points de vie n'en est le maximum qu'à partir de ce plancher,
+    /// qu'aucun perso de taille à combattre le Comte ne manque.
+    static let maxPlancher = 100
+
+    /// Une ligne qui n'est qu'un nombre, milliers séparés ou non.
+    private static func nombreSeul(_ ligne: String) -> Int? {
+        let nette = ligne.trimmingCharacters(in: .whitespaces)
+        guard nette.wholeMatch(of: /\d{1,3}(?:[ \u{00A0}\u{202F}.,]\d{3})+|\d+/) != nil else { return nil }
+        return entier(Substring(nette))
+    }
+
+    /// Le panneau du combattant survolé, à la place de la barre de sorts :
+    /// son nom, « 4 162 / 4 162 (100%) », et d'autres pourcentages
+    /// (résistances, « 10% ») que l'OCR rend dans le désordre. La vie du Comte
+    /// si c'est lui qu'on survole — `a / b` d'abord, puis le pourcentage entre
+    /// parenthèses ; `nil` pour tout autre combattant, ou sans l'un des deux. Son nom porte « Harebourg » dans les trois langues du jeu.
+    static func vieDuComte(survol lignes: [String]) -> Vie? {
+        guard lignes.contains(where: {
+            Ressemblance.distanceDansTexte("harebourg", Ressemblance.normaliser($0)) <= 1
+        }) else { return nil }
+        for ligne in lignes {
+            if let barre = ligne.firstMatch(of: Self.barre),
+               let actuels = entier(barre.1), let max = entier(barre.2), max > 0 {
+                return .points(actuels: actuels, max: max)
+            }
+        }
+        for ligne in lignes {
+            if let match = ligne.firstMatch(of: /\(\s*(\d{1,3})\s*%\s*\)/), let valeur = Double(match.1), valeur <= 100 {
+                return .pourcentage(valeur)
+            }
+        }
+        // Pas de repli sur un nombre seul : le panneau en porte d'autres (initiative, « 2 359 »).
+        return nil
     }
 
     private static func entier(_ texte: Substring) -> Int? {

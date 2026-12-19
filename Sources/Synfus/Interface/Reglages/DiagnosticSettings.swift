@@ -13,9 +13,25 @@ struct BlocsDiagnostic: View {
     @ObservedObject private var lecteur = LecteurEcran.shared
     @ObservedObject private var lecture = DiagnosticLecture.shared
     @ObservedObject private var prefs = Preferences.shared
+    @ObservedObject private var visee = ViseePanel.shared
+
+    @ObservedObject private var mesuresVisee = DiagnosticVisee.shared
+    @ObservedObject private var mesuresFM = DiagnosticFM.shared
+    @ObservedObject private var forgemagie = ForgemagiePanel.shared
 
     var body: some View {
         fenetres
+        if prefs.harebourgVisee {
+            Bloc(L("boss.visee")) {
+                Ligne(titre: L("boss.visee.etat"), etat: ViseePanel.libelle(visee.inactive)) { EmptyView() }
+                Ligne(titre: L("boss.visee.releves"), etat: DiagnosticVisee.libelle(mesuresVisee.mesures)) { EmptyView() }
+            }
+        }
+        if forgemagie.ouvert {
+            Bloc(L("forgemagie.titre")) {
+                Ligne(titre: L("boss.visee.releves"), etat: DiagnosticFM.libelle(mesuresFM.mesures)) { EmptyView() }
+            }
+        }
         arrangementSection
         if !freezes.journal.isEmpty { gelesAcheves }
         attentionProbeSection

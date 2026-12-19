@@ -57,7 +57,11 @@ struct SuiviConfusion: Equatable, Sendable {
         /// La dernière vie lue, telle quelle — des points sans maximum ne
         /// donnent pas de pourcentage.
         var vieLue: Harebourg.Vie?
+        /// Le dernier maximum de points de vie écrit par le jeu, pour ce combat
+        /// seulement (oublié au placement du suivant) : l'équipement change entre deux.
         var maxConnu: Int?
+        /// Un maximum trop loin du connu, en attente d'une seconde lecture.
+        var maxDouteux: Int?
         var coups = 0
         var manuelle: Harebourg.Confusion?
         var annonce: Annonce?
@@ -70,6 +74,13 @@ struct SuiviConfusion: Equatable, Sendable {
         }
     }
 
+    /// La vie du Comte, lue au survol, pour ce combat.
+    struct VieComte: Equatable, Sendable {
+        let vie: Harebourg.Vie
+        let le: Date
+    }
+
+    private(set) var comte: VieComte?
     private var persos: [String: Perso] = [:]
     /// La dernière annonce qui ne nomme aucun perso connu.
     private var anonyme: Annonce?
@@ -104,18 +115,59 @@ struct SuiviConfusion: Equatable, Sendable {
         persos[perso] = suivi
     }
 
+    /// Un nouveau combat (son placement, vu une fois pour tous les persos) :
+    /// la vie et le maximum de chacun s'oublient — l'équipement change entre
+    /// deux combats —, même d'un perso qu'on n'a pas lu en placement. Pas à la
+    /// sortie : un bouton masqué un instant se lit hors combat, et le maximum,
+    /// que le cœur n'écrit pas d'office, ne reviendrait pas.
+    mutating func nouveauCombat() {
+        comte = nil
+        for perso in persos.keys {
+            persos[perso]?.vie = nil
+            persos[perso]?.vieLue = nil
+            persos[perso]?.maxConnu = nil
+            persos[perso]?.maxDouteux = nil
+        }
+    }
+
+    /// Un maximum qui s'écarte du connu de plus de cette part doit être lu
+    /// deux fois de suite : une lecture ratée ne fausse pas tout le combat.
+    static let ecartMaxDouteux = 0.3
+
     /// Le cœur de vie lu chez `perso`.
     mutating func vie(_ lue: Harebourg.Vie, perso: String, le date: Date) {
         var suivi = persos[perso] ?? Perso()
-        if case .points(_, let max?) = lue { suivi.maxConnu = max }
+        // Le pourcentage se prend sur un maximum cru : pas sur un douteux.
+        var retenue = lue
+        switch lue {
+        case .points(let actuels, let max?):
+            if let connu = suivi.maxConnu, abs(Double(max - connu)) > Double(connu) * Self.ecartMaxDouteux,
+               suivi.maxDouteux != max {
+                suivi.maxDouteux = max
+                retenue = .points(actuels: actuels, max: nil)
+            } else {
+                suivi.maxConnu = max
+                suivi.maxDouteux = nil
+            }
+        case .points(let actuels, nil):
+            // Plus de points que le maximum retenu : il ne vaut plus.
+            if let connu = suivi.maxConnu, actuels > connu { suivi.maxConnu = nil }
+        case .pourcentage:
+            break
+        }
         suivi.vieLue = lue
-        if let pourcentage = lue.pourcentage(maxConnu: suivi.maxConnu) {
+        if let pourcentage = retenue.pourcentage(maxConnu: suivi.maxConnu) {
             suivi.vie = pourcentage
             if let debut = suivi.debutTour, date.timeIntervalSince(debut) <= Self.delaiVieDebut {
                 suivi.vieDebutTour = pourcentage
             }
         }
         persos[perso] = suivi
+    }
+
+    /// La vie du Comte, lue au survol.
+    mutating func vieComte(_ vie: Harebourg.Vie, le date: Date) {
+        comte = VieComte(vie: vie, le: date)
     }
 
     /// Le tchat lu dans la fenêtre de `fenetre`, en lignes de haut en bas.
