@@ -5,6 +5,7 @@ import SynseriaDesign
 /// leur carte du jeu.
 struct BlocZaaps: View {
     @ObservedObject private var prefs = Preferences.shared
+    @ObservedObject private var carte = CarteStore.shared
     @State private var filtre = ""
     @State private var vue: Vue = .tous
 
@@ -24,23 +25,22 @@ struct BlocZaaps: View {
         let langue = L10n.courante.langue
         let connus = prefs.zaapsConnus
         let affiches = montres(connus, langue)
-        Bloc(L("reglages.zaaps"), aide: L("zaap.liste.aide"), paresseux: true) {
+        Bloc(paresseux: true) {
             HStack(spacing: Jetons.espace2) {
                 ChampFiltre(invite: L("palette.reglages.filtrer"), texte: $filtre)
                 SegmenteTexte(titre: L("palette.reglages.vue"), options: Vue.allCases.map { ($0, $0.libelle) }, selection: $vue)
                 AjoutZaap()
             }
             .rangee()
+            if carte.etat == .indisponible {
+                EtatDeBloc(texte: L("zaap.maj.echec"), geste: L("commun.reessayer")) { carte.reessayer() }
+            }
             if affiches.isEmpty {
                 EtatDeBloc.aucun(L("zaap.aucun"), recherche: filtre)
             }
             ForEach(affiches, id: \.cle) { zaap in
                 LigneZaap(zaap: zaap, langue: langue)
             }
-        } entete: {
-            Text(L("zaaps.compte", nombre: prefs.zaapsActifs.count, prefs.zaapsActifs.count, connus.count))
-                .font(Jetons.typoMeta.font)
-                .foregroundStyle(Color.jeton(\.encre2))
         }
     }
 

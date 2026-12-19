@@ -412,17 +412,17 @@ struct PreferencesTests {
         #expect(relues.toggleBar == HotKey(keyCode: 11, modifiers: UInt32(cmdKey) | UInt32(shiftKey)))
     }
 
-    @Test("La lecture de l'écran est éteinte par défaut, et ses zones se relisent")
+    @Test("La lecture de l'écran est allumée par défaut, et ses réglages se relisent")
     func lectureEcranPersistee() {
         let (prefs, store) = neuves()
-        #expect(prefs.lirePosition == false)
-        #expect(prefs.lireCombat == false)
+        #expect(prefs.lirePosition == true)
+        #expect(prefs.lireCombat == true)
         #expect(prefs.zonePosition == nil)
-        prefs.lireCombat = true
+        prefs.lireCombat = false
         prefs.zoneCombat = ZoneEcran(x: 0.1, y: 0.8, largeur: 0.2, hauteur: 0.1)
 
         let relues = Preferences.forTesting(store: store)
-        #expect(relues.lireCombat == true)
+        #expect(relues.lireCombat == false)
         #expect(relues.zoneCombat == ZoneEcran(x: 0.1, y: 0.8, largeur: 0.2, hauteur: 0.1))
         #expect(relues.zonePosition == nil)
     }
@@ -501,6 +501,16 @@ struct PreferencesTests {
         #expect(relu(14, gain: 5).zaapGainMinimal == 5)
     }
 
+    @Test("Les lectures éteintes à l'ancien défaut s'allument ; éteintes après, elles le restent")
+    func lecturesAllumees() {
+        func relue(_ generation: Int) -> Preferences {
+            let ancien = #"{"characterOrder":[],"hotKeys":[],"barVisible":true,"showNumbers":true,"slotCount":5,"defaultsVersion":\#(generation),"lirePosition":false,"lireCombat":false}"#
+            return Preferences.forTesting(store: StockageMemoire([Preferences.key: Data(ancien.utf8)]))
+        }
+        #expect(relue(10).lirePosition && relue(10).lireCombat)
+        #expect(!relue(11).lirePosition && !relue(11).lireCombat)
+    }
+
     @Test("Les aides expérimentales sont éteintes au départ et après la reprise de la visée automatique")
     func aidesExperimentales() {
         let neuves = Preferences.forTesting(store: StockageEnMemoire())
@@ -555,7 +565,6 @@ struct PreferencesTests {
      "arrangeHotKey":{"keyCode":40,"modifiers":256},"attentionAction":"focus",
      "autoCenterBar":false,"barOnlyWithDofus":true,"panneauxSeulementDofus":false,"barOriginX":120.5,"barOriginY":640,
      "barVisible":false,"bossChoisi":"kimbo","nomsBossChoisi":{"fr":"Bouftou Royal"},
-     "objetsFM":[{"objet":{"id":8919,"noms":{"fr":"Ailes"},"niveau":30,"icone":17022,"jets":[{"effet":125,"min":36,"max":45}]},"cibles":{"125":50}}],
      "harebourgVisee":true,
      "marquerLanceurHotKey":{"keyCode":46,"modifiers":2048},
      "boutonsMasques":["quetes","boss","chasse","palette"],"characterOrder":["Amarine","Nelo"],
@@ -568,6 +577,7 @@ struct PreferencesTests {
      "quetesValides":{"18":[102,104]},"quetesMasquerObjets":true,
      "quetesCompact":false,"panneauxPlies":{"quetes":312},"quetesConsigne":false,"quetesVignettes":true,
      "quetesEnCours":{"18":104},"quetesCocherSuivi":false,"quetesDecoches":{"18":[103]},"quetesCochesLues":{"18":[104]},"quetesRessourcesCochees":{"18":[1747]},
+     "objetsFM":[{"objet":{"id":8919,"noms":{"fr":"Ailes"},"niveau":30,"icone":17022,"jets":[{"effet":125,"min":36,"max":45}]},"cibles":{"125":50}}],
      "equipes":[{"membres":["Amarine"]},{"membres":["Nelo"]}],
      "hotKeys":[{"keyCode":18,"modifiers":256},null,{"keyCode":20,"modifiers":2048},null,null,null,null,null,null,null],
      "inviteFormat":"/w %nom go","inviteGroupee":true,
@@ -788,7 +798,7 @@ struct PreferencesTests {
          "autoCenterBar":true,"barOnlyWithDofus":false,"panneauxSeulementDofus":true,"panneauxPlies":{},"barVisible":true,"bossChoisi":"harebourg",
          "boutonsMasques":[],"characterOrder":[],"harebourgVisee":false,
          "defaultsVersion":14,"forgemagieActive":false,"equipes":[],"etiquettes":{},"hotKeys":[null],"inviteFormat":"/invite %nom","inviteGroupee":false,
-         "killFrozenClients":true,"lireCombat":false,"aideHuppermage":true,"lireCombatDerriere":false,"lirePosition":false,"menuBarIcon":"logo","iconeApp":{"motif":"oeuf","fond":"transparent"},"theme":{"teinte":260,"fond":{"accorde":{}},"suivreLeSysteme":true,"clarte":200,"clarteClaire":200,"clarteSombre":800},
+         "killFrozenClients":true,"lireCombat":true,"aideHuppermage":true,"lireCombatDerriere":false,"lirePosition":true,"menuBarIcon":"logo","iconeApp":{"motif":"oeuf","fond":"transparent"},"theme":{"teinte":260,"fond":{"accorde":{}},"suivreLeSysteme":true,"clarte":200,"clarteClaire":200,"clarteSombre":800},
          "reduirePersosInactifs":false,"showClasses":true,"showNumbers":true,"showPreviewOnHover":false,
          "signalerBascule":true,"zaapAuto":false,
          "zaapGainMinimal":1,"zaapDuJeu":true,"zaapIntercalees":"/a","canalDeMiseAJour":"stable","partagerStatistiques":true,"zaapsAjoutes":[],"zaapsChoix":{},"zaapsFavoris":[],"zaapsVueCarte":true,

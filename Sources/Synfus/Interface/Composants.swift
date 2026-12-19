@@ -197,6 +197,51 @@ struct LigneAutorisation: View {
     }
 }
 
+/// La même ligne, à la grille des réglages, seulement tant que l'enregistrement de l'écran manque : en
+/// tête d'une section qui en dépend. Général ▸ Autorisations reste l'endroit complet.
+struct LigneAutorisationSiManquante: View {
+    @ObservedObject private var previews = WindowPreviewService.shared
+
+    var body: some View {
+        if !previews.authorized { LigneAutorisation().rangee() }
+    }
+}
+
+/// Une lecture qui ne rend rien : ce qu'en dit la recherche de sa zone
+/// (`ZonesRetrouvees`) — en cours, introuvable avec « Réessayer » —, sinon
+/// `rienLu` (rien si `nil`). Le même texte et le même geste dans chaque panneau.
+struct LigneZoneRetrouvee: View {
+    let genre: GenreLecture
+    let rienLu: String?
+    let reessayer: () -> Void
+    @ObservedObject private var zones = ZonesRetrouvees.shared
+
+    var body: some View {
+        HStack(spacing: Jetons.espace1) {
+            switch zones.etats[genre] {
+            case .recherche:
+                ProgressView().controlSize(.mini)
+                texte(L("lecture.zone.recherche"))
+            case .introuvable:
+                texte(L("lecture.zone.introuvable"))
+                Spacer(minLength: 0)
+                Button(L("commun.reessayer"), action: reessayer)
+                    .buttonStyle(BoutonBorde())
+                    .fixedSize()
+            case .trouvee, nil:
+                if let rienLu { texte(rienLu) }
+            }
+        }
+    }
+
+    private func texte(_ chaine: String) -> some View {
+        Text(chaine)
+            .font(Jetons.typoMeta.font)
+            .foregroundStyle(Color.jeton(\.encre2))
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 // MARK: - Retour de copie
 
 /// « C'est dans le presse-papiers » : un seul signe, `IconeCopie`, pendant une seule durée, quelle que

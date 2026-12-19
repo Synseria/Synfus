@@ -15,6 +15,12 @@ final class SettingsWindowController: NSObject {
         premierLancement || !accessibiliteAccordee
     }
 
+    /// Sur cette section, dans son onglet.
+    func show(section: SectionReglages) {
+        OngletReglages.shared.aller(a: section)
+        show()
+    }
+
     /// Sur cet onglet, s'il est donné.
     func show(onglet: OngletSynfus? = nil) {
         UsageStore.shared.compter(.reglages)

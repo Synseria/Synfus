@@ -196,6 +196,16 @@ final class ChasseModele: ObservableObject {
     /// flèche de la ligne de l'indice — lue par l'OCR, sinon cherchée en pixels
     /// dans l'image de la zone (Vision écorche la flèche en triangle plein) —
     /// et l'indice de cette **même** ligne, la dernière fléchée du panneau.
+    /// Rien de lu : la zone de la chasse retrouvée seule, puis on relit.
+    private func retrouverZone(forcer: Bool = false) {
+        Task {
+            if await ZonesRetrouvees.shared.retrouver(.chasse, forcer: forcer) { lire() }
+        }
+    }
+
+    /// Le joueur redemande : la zone recherchée même déjà cherchée à cette taille.
+    func reessayerZone() { retrouverZone(forcer: true) }
+
     func lire() {
         guard !lectureEnCours, !indices.isEmpty else { return }
         lectureEnCours = true
@@ -205,6 +215,7 @@ final class ChasseModele: ObservableObject {
                 self.lues = []
                 self.rienLu = true
                 self.lectureEnCours = false
+                self.retrouverZone()
                 return
             }
             let (lues, etape) = await Task.detached(priority: .userInitiated) {
@@ -221,6 +232,7 @@ final class ChasseModele: ObservableObject {
             // un panneau inconnu est une chasse neuve, l'historique repart à zéro.
             historique.lire(lues)
             rienLu = lues.isEmpty && etape.direction == nil && etape.cible == nil
+            if rienLu { retrouverZone() } else { ZonesRetrouvees.shared.lu(.chasse) }
             // La direction d'abord : choisir l'indice déclenche la recherche
             // dès que les deux sont là. Flèche pas lue sûrement : pas de
             // direction posée, on attend un clic. Une direction choisie à la

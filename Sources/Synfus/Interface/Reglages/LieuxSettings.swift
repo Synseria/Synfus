@@ -1,84 +1,92 @@
 import SwiftUI
 import SynseriaDesign
 
-/// Les lieux : les repères du jeu — banques, hôtels de vente, ateliers, temples, donjons, transports —,
-/// à étiqueter, mettre en favori, rejoindre.
-struct BlocLieux: View {
-    @ObservedObject private var prefs = Preferences.shared
-    @ObservedObject private var carte = CarteStore.shared
-    @State private var filtre = ""
-    @State private var categorie: Int?
-    @State private var marquesSeulement = false
+/// Onglet Lieux : ce que la carte du jeu porte — les zaaps à activer, les lieux, les PNJ que les quêtes
+/// situent —, une liste à la fois.
+struct LieuxSettings: View {
+    var body: some View {
+        PageASections(.lieux) { section in
+            switch section {
+            case .zaaps: BlocZaaps()
+            case .lieux: BlocLieux()
+            default: ListePNJ()
+            }
+        }
+    }
+}
 
-    /// Au-delà, la liste ne dit plus rien : on affine la recherche.
-    private static let limite = 300
+/// Ce qu'un bloc de données dit tant qu'il n'a rien à lister : l'attente, ou l'échec (« Nom indisponible »,
+/// « Réessayer », sans la cause) ; `nil` quand la liste est là.
+@MainActor
+private func etatDesQuetes(_ store: QuetesStore, indisponibles: String) -> EtatDeBloc? {
+    guard store.quetes == nil else { return nil }
+    if store.echec != nil, !store.chargement {
+        return EtatDeBloc(texte: indisponibles, geste: L("commun.reessayer")) { Task { try? await store.mettreAJour() } }
+    }
+    return EtatDeBloc(texte: L("commun.chargement"), attente: true)
+}
+
+/// Les PNJ que les quêtes situent, et chaque case où elles les placent — la plus citée d'abord, avec sa
+/// zone et la vue de sa carte ; un clic copie le trajet.
+private struct ListePNJ: View {
+    @ObservedObject private var store = QuetesStore.shared
+    @State private var filtre = ""
+
+    private static let limite = 150
 
     var body: some View {
         let langue = L10n.courante.langue
-        let lieux = montres(langue)
-        Bloc(L("reglages.lieux"), aide: L("palette.reglages.lieux.aide"), paresseux: true) {
-            HStack(spacing: Jetons.espace2) {
-                ChampFiltre(invite: L("lieux.filtrer"), texte: $filtre)
-                SelecteurEnListe(L("lieux.categorie"), selection: $categorie,
-                                 options: [(Int?.none, L("palette.reglages.tous"))] + CategorieLieu.allCases.map { (Int?.some($0.rawValue), $0.titre) })
-                    .fixedSize()
-                Button { marquesSeulement.toggle() } label: {
-                    Text(L("lieux.marques"))
-                        .font(Jetons.typoCorps.font)
-                        .padding(.horizontal, Jetons.espace3)
-                        .frame(height: Jetons.hauteurControle)
+        let pnjs = montres(langue)
+        Bloc(paresseux: true) {
+            if let etat = etatDesQuetes(store, indisponibles: L("pnj.indisponibles")) {
+                etat
+            } else {
+                ChampFiltre(invite: L("pnj.filtrer"), texte: $filtre).rangee()
+                if pnjs.isEmpty { EtatDeBloc.aucun(L("pnj.aucun"), recherche: filtre) }
+                ForEach(pnjs.prefix(Self.limite), id: \.id) { pnj in
+                    fiche(pnj, langue)
                 }
-                .buttonStyle(.etat(choisi: marquesSeulement, rayon: Jetons.rayonPilule))
-                .accessibilityAddTraits(marquesSeulement ? .isSelected : [])
-            }
-            .rangee()
-            if lieux.isEmpty {
-                EtatDeBloc.aucun(L("lieux.aucun"), recherche: filtre)
-            }
-            ForEach(lieux.prefix(Self.limite), id: \.cle) { lieu in
-                Ligne(titre: lieu.nom(en: langue), etat: Self.lieuDit(lieu, langue)) {
-                    PictogrammeLieu(gfx: lieu.gfx) {
-                        Image(systemName: "mappin.and.ellipse").foregroundStyle(Color.jeton(\.encre2))
-                    }
-                    .frame(width: Jetons.hauteurCase, height: Jetons.hauteurCase)
-                } controle: {
-                    HStack(spacing: Jetons.espace2) {
-                        BoutonEtiquette(cle: lieu.cle)
-                        BoutonFavori(cle: lieu.cle)
-                        BoutonTrajet(x: lieu.x, y: lieu.y, sousZone: lieu.idSousZone)
-                        MiniatureCarte(carte: lieu.idCarte)
-                    }
+                if pnjs.count > Self.limite {
+                    Text(L("lieux.affiner", pnjs.count)).foregroundStyle(Color.jeton(\.encre2)).rangee()
                 }
             }
-            if lieux.count > Self.limite {
-                Text(L("lieux.affiner", lieux.count)).foregroundStyle(Color.jeton(\.encre2)).rangee()
-            }
-        } entete: {
-            Text(L("lieux.compte", lieux.count))
-                .font(Jetons.typoMeta.font)
-                .foregroundStyle(Color.jeton(\.encre2))
         }
     }
 
-    private static func lieuDit(_ lieu: Lieu, _ langue: Langue) -> String {
-        [lieu.sousZone(en: langue), lieu.zone(en: langue)].compactMap { $0 }.joined(separator: " · ")
+    private func fiche(_ pnj: PNJ, _ langue: Langue) -> some View {
+        VStack(alignment: .leading, spacing: Jetons.espace1) {
+            HStack(spacing: Jetons.espace2) {
+                Text(Lieu.traduit(pnj.noms, langue) ?? "?").font(Jetons.typoTitreCarte.font)
+                Spacer()
+                BoutonEtiquette(cle: pnj.cle)
+                BoutonFavori(cle: pnj.cle)
+            }
+            ForEach(Array(pnj.passages.enumerated()), id: \.offset) { rang, passage in
+                HStack(spacing: Jetons.espace2) {
+                    Text(lieu(passage, langue)).foregroundStyle(rang == 0 ? Color.jeton(\.encre) : Color.jeton(\.encre2))
+                    Text(L("pnj.quetes", nombre: passage.quetes.count, passage.quetes.count)).font(Jetons.typoMeta.font).foregroundStyle(Color.jeton(\.encre2))
+                    Spacer()
+                    BoutonTrajet(x: passage.position.x, y: passage.position.y, sousZone: passage.sousZone)
+                    if let carte = passage.carte { MiniatureCarte(carte: carte) }
+                }
+                .font(Jetons.typoMeta.font)
+            }
+        }
+        .rangee()
     }
 
-    private func montres(_ langue: Langue) -> [Lieu] {
-        let etiquettes = prefs.etiquettes
-        return ListesReglages.lieux
-            .elements(source: [AnyHashable(carte.carte.date), AnyHashable(etiquettes), AnyHashable(langue)],
-                      filtre: filtre,
-                      trier: {
-                          carte.carte.lieux.filter { !$0.estZaap }.sorted {
-                              $0.nom(en: langue).localizedStandardCompare($1.nom(en: langue)) == .orderedAscending
-                          }
-                      },
-                      champs: { lieu in
-                          RecherchePalette.Champs(titre: lieu.nom(en: langue), etiquette: etiquettes[lieu.cle],
-                                                  lieu: Self.lieuDit(lieu, langue), categorie: lieu.categorie)
-                      })
-            .filter { categorie == nil || $0.categorie == categorie }
-            .filter { !marquesSeulement || etiquettes[$0.cle] != nil || prefs.estFavori($0.cle) }
+    private func lieu(_ passage: PNJ.Passage, _ langue: Langue) -> String {
+        guard let sousZone = passage.sousZone.flatMap({ store.quetes?.sousZones[String($0)] }) else {
+            return L("pnj.zoneInconnue")
+        }
+        return [Lieu.traduit(sousZone.noms, langue), Lieu.traduit(sousZone.zone, langue)]
+            .compactMap { $0 }.joined(separator: " · ")
+    }
+
+    private func montres(_ langue: Langue) -> [PNJ] {
+        ListesReglages.pnjs.elements(
+            source: [AnyHashable(store.quetes?.date), AnyHashable(langue)], filtre: filtre,
+            trier: { store.pnjsTries },
+            champs: { RecherchePalette.Champs(titre: Lieu.traduit($0.noms, langue) ?? "") })
     }
 }

@@ -94,13 +94,14 @@ final class Preferences: ObservableObject {
     @Published var partagerStatistiques: Bool = true { didSet { save() } }
 
     /// Lire la position du perso (coordonnées de la carte, en haut à gauche
-    /// de la fenêtre) par OCR. Désactivé par défaut : il faut l'autorisation
-    /// « Enregistrement de l'écran », jamais demandée d'office.
-    @Published var lirePosition: Bool = false { didSet { save() } }
+    /// de la fenêtre) par OCR. Allumé : la lecture commence dès que
+    /// l'autorisation « Enregistrement de l'écran » est accordée, jamais
+    /// demandée d'office (`LecteurEcran` ne capture rien sans elle).
+    @Published var lirePosition: Bool = true { didSet { save() } }
 
     /// Détecter le combat — bouton « Fin de tour » rose, gris ou absent — par
-    /// la même lecture de l'écran. Désactivé par défaut, pour la même raison.
-    @Published var lireCombat: Bool = false { didSet { save() } }
+    /// la même lecture de l'écran. Allumé, pour la même raison.
+    @Published var lireCombat: Bool = true { didSet { save() } }
     /// Le tableau des combinaisons élémentaires sur le jeu, en combat avec un Huppermage.
     @Published var aideHuppermage: Bool = true { didSet { save() } }
     /// Lire aussi le combat des persos qui ne sont pas devant (fenêtrés).
@@ -295,7 +296,7 @@ final class Preferences: ObservableObject {
     /// pointeur devient le pivot de la visée. Sans défaut.
     @Published var marquerLanceurHotKey: HotKey? { didSet { save() } }
 
-    /// Le calque de visée contre le Comte Harebourg (`ViseePanel`). Éteint par défaut.
+    /// Le calque de visée contre le Comte Harebourg (`ViseePanel`). Activation volontaire uniquement.
     @Published var harebourgVisee: Bool = false { didSet { save() } }
 
     /// Le boss que montre le panneau d'aide.
@@ -495,6 +496,10 @@ final class Preferences: ObservableObject {
             where self[keyPath: chemin] == nil && !raccourcisGlobaux.contains(defaut) {
                 self[keyPath: chemin] = defaut
             }
+        }
+        if from < 11 {
+            lirePosition = true
+            lireCombat = true
         }
         // Une visée activée par défaut ne vaut pas accord pour une aide expérimentale.
         if from < 13 { harebourgVisee = false }

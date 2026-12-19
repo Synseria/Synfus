@@ -32,6 +32,5 @@ final class ListeCherchable<Element> {
 enum ListesReglages {
     static let zaaps = ListeCherchable<Zaap>()
     static let lieux = ListeCherchable<Lieu>()
-    static let quetes = ListeCherchable<Quete>()
     static let pnjs = ListeCherchable<PNJ>()
 }

@@ -369,3 +369,20 @@ struct LectureCombatTests {
         #expect(GenreLecture.combatsDerriere(clients, devant: nil).map(\.name) == ["Amarine", "Bram"])
     }
 }
+
+@Suite("Zone d'une lecture retrouvée seule")
+struct EssaisDeZoneTests {
+    private func essayer(_ essais: inout EssaisDeZone, _ genre: GenreLecture, _ largeur: Int, forcer: Bool = false) -> Bool {
+        essais.autorise(genre, largeur: largeur, hauteur: 1234, forcer: forcer)
+    }
+
+    @Test("Une recherche par genre et par taille de fenêtre ; redemandée, elle se refait")
+    func uneParTaille() {
+        var essais = EssaisDeZone()
+        #expect(essayer(&essais, .chasse, 2000))
+        #expect(!essayer(&essais, .chasse, 2000))
+        #expect(essayer(&essais, .quetes, 2000))
+        #expect(essayer(&essais, .chasse, 1728))
+        #expect(essayer(&essais, .chasse, 2000, forcer: true))
+    }
+}

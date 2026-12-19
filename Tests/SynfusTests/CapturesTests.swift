@@ -508,16 +508,14 @@ struct CapturesTests {
         let avant = prefs.harebourgVisee
         defer { prefs.harebourgVisee = avant }
         prefs.harebourgVisee = true
-        let aides = SettingsView(onglet: OngletReglages(.propre(.aides)), hauteur: 680)
+        let aides = SettingsView(onglet: OngletReglages(.propre(.enJeu), section: .surLeJeu), hauteur: 680)
             .background(Color(nsColor: .windowBackgroundColor))
             .environment(\.colorScheme, Self.schema)
         try ecrire(aides, vers: dossier.appending(path: "visee-reglages.png"))
-        for (section, nom) in [(SettingsSection.raccourcis, "visee-raccourcis"), (.lecture, "visee-diagnostic")] {
-            let page = SettingsView(onglet: OngletReglages(.propre(section)), hauteur: 1400)
-                .background(Color(nsColor: .windowBackgroundColor))
-                .environment(\.colorScheme, Self.schema)
-            try ecrire(page, vers: dossier.appending(path: nom + ".png"))
-        }
+        let raccourcis = SettingsView(onglet: OngletReglages(.propre(.raccourcis), section: .panneaux), hauteur: 1400)
+            .background(Color(nsColor: .windowBackgroundColor))
+            .environment(\.colorScheme, Self.schema)
+        try ecrire(raccourcis, vers: dossier.appending(path: "visee-raccourcis.png"))
     }
 
     // swiftlint:disable:next couleur_en_dur - le sol d'un plateau synthétique, une image du jeu imitée hors des jetons
@@ -736,22 +734,22 @@ struct CapturesTests {
         let toutes = ProcessInfo.processInfo.environment["SYNFUS_CAPTURES_TOUT"] != nil
         // `SYNFUS_CAPTURES_HAUTEUR` : la fenêtre plus haute, pour voir une page longue en entier.
         let hauteur = ProcessInfo.processInfo.environment["SYNFUS_CAPTURES_HAUTEUR"].flatMap(Double.init) ?? 680
-        let onglets: [OngletSynfus] = toutes ? [.general, .theme] + SettingsSection.allCases.map { .propre($0) }
-            : [.general, .theme, .propre(.barre), .propre(.donnees), .propre(.raccourcis), .propre(.lecture)]
-        for onglet in onglets {
-            let nom: String = switch onglet {
-            case .general: "reglages-general"
-            case .theme: "reglages-theme"
-            case .propre(let section): "reglages-" + section.rawValue
+        // Une capture par section ; sans `SYNFUS_CAPTURES_TOUT`, les premières de chaque onglet.
+        var pages: [(String, OngletSynfus, SectionReglages?)] = [("reglages-general", .general, nil), ("reglages-theme", .theme, nil)]
+        for onglet in SettingsSection.allCases {
+            for section in SectionReglages.de(onglet) where toutes || section == SectionReglages.de(onglet)[0] {
+                pages.append(("reglages-\(onglet.rawValue)-\(section.rawValue)", .propre(onglet), section))
             }
-            let vue = SettingsView(onglet: OngletReglages(onglet), hauteur: CGFloat(hauteur))
+        }
+        for (nom, onglet, section) in pages {
+            let vue = SettingsView(onglet: OngletReglages(onglet, section: section), hauteur: CGFloat(hauteur))
                 .background(Color(nsColor: .windowBackgroundColor))
                 .environment(\.colorScheme, Self.schema)
             try ecrire(vue, vers: dossier.appending(path: nom + ".png"))
         }
         // L'échec du téléchargement des quêtes : l'état occupe le bloc entier.
         QuetesStore.shared.poserPourCaptures(nil, echec: "hors ligne")
-        let vue = SettingsView(onglet: OngletReglages(.propre(.donnees)), hauteur: CGFloat(hauteur))
+        let vue = SettingsView(onglet: OngletReglages(.propre(.lieux), section: .pnj), hauteur: CGFloat(hauteur))
             .background(Color(nsColor: .windowBackgroundColor))
             .environment(\.colorScheme, Self.schema)
         try ecrire(vue, vers: dossier.appending(path: "reglages-quetes-indisponibles.png"))
@@ -772,6 +770,23 @@ struct CapturesTests {
         let rep = try #require(vue.bitmapImageRepForCachingDisplay(in: vue.bounds))
         vue.cacheDisplay(in: vue.bounds, to: rep)
         try #require(rep.representation(using: .png, properties: [:])).write(to: dossier.appending(path: "reglages-fenetre.png"))
+    }
+
+    @Test("Capture du diagnostic des fenêtres", .enabled(if: dossier != nil))
+    func diagnosticFenetres() throws {
+        let dossier = URL(fileURLWithPath: try #require(Self.dossier), isDirectory: true)
+        try FileManager.default.createDirectory(at: dossier, withIntermediateDirectories: true)
+        equipe()
+        let vue = PageReglages { BlocsDiagnostic(depliees: ["90000#0"]) }
+            .frame(width: Jetons.largeurReglages, height: 520)
+            .background(Color(nsColor: .windowBackgroundColor))
+            .environment(\.colorScheme, Self.schema)
+        try ecrire(vue, vers: dossier.appending(path: "diagnostic-fenetres.png"))
+        let donnees = PageReglages { Bloc { LigneDonneesDuJeu() } }
+            .frame(width: Jetons.largeurReglages, height: 120)
+            .background(Color(nsColor: .windowBackgroundColor))
+            .environment(\.colorScheme, Self.schema)
+        try ecrire(donnees, vers: dossier.appending(path: "donnees-du-jeu.png"))
     }
 
     @Test("Capture de la fenêtre À propos", .enabled(if: dossier != nil))

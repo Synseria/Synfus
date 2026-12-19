@@ -250,18 +250,13 @@ struct ChasseVue: View {
 
     // MARK: - Rien de lu
 
-    /// Le dernier scan n'a rien reconnu : le geste qui règle la lecture. Les
+    /// Le dernier scan n'a rien reconnu : la zone se recherche seule (`ZonesRetrouvees`). Les
     /// indices lus ne s'affichent plus en liste — le scan choisit celui de la
     /// ligne fléchée, et le champ permet d'en taper un autre.
     @ViewBuilder
     private var rienLu: some View {
         if modele.rienLu {
-            HStack(spacing: Jetons.espace1) {
-                Text(L("chasse.rienLu")).font(Jetons.typoMeta.font).foregroundStyle(Color.jeton(\.encre2))
-                Button(L("lecture.ouvrir")) { SettingsWindowController.shared.show(onglet: .propre(.lecture)) }
-                    .buttonStyle(BoutonBorde())
-                    .help(L("chasse.lire.aide"))
-            }
+            LigneZoneRetrouvee(genre: .chasse, rienLu: L("chasse.rienLu")) { modele.reessayerZone() }
         }
     }
 
