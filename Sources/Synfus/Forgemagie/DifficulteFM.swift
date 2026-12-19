@@ -49,6 +49,10 @@ struct DifficulteFM: Equatable, Sendable {
     /**
      * Estimation de la difficulté - `essais` simulations depuis l'état lu
      */
+    @concurrent static func simuler(_ etat: ConseilFM.Etat, cibles: [Int: Int], catalogue: CatalogueFM) async -> DifficulteFM {
+        estimer(etat, cibles: cibles, catalogue: catalogue)
+    }
+
     static func estimer(_ etat: ConseilFM.Etat, cibles: [Int: Int], catalogue: CatalogueFM, essais: Int = 120, graine: UInt64 = 1) -> DifficulteFM {
         //Cible hors plafond : impossible d'emblée
         if let hors = horsPlafond(etat.objet, cibles: cibles, catalogue: catalogue) { return DifficulteFM(verdict: hors) }
@@ -60,6 +64,7 @@ struct DifficulteFM: Equatable, Sendable {
         var hasard = Hasard(graine: graine)
         var runes: [Int] = []
         for _ in 0..<Swift.max(1, essais) {
+            if Task.isCancelled, !runes.isEmpty { break }
             runes.append(essai(etat, cibles: cibles, catalogue: catalogue, hasard: &hasard))
             if runes.count == essaisSansFin, runes.allSatisfy({ $0 >= limite }) { break }
         }
@@ -121,6 +126,7 @@ struct DifficulteFM: Equatable, Sendable {
         //Objet de l'essai
         var etat = depart
         for runes in 0..<limite {
+            if Task.isCancelled { return limite }
             //Fin aux cibles, ou sans rune à proposer
             guard !atteint(etat.objet, cibles: cibles, catalogue: catalogue) else { return runes }
             guard let proposition = ConseilFM.propositions(etat, cibles: cibles, catalogue: catalogue, nombre: 1).first else { return limite }

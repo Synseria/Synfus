@@ -182,4 +182,48 @@ struct RealCaptureTests {
             #expect(atelier.inconnues.isEmpty)
         }
     }
+
+    /// SYNFUS_PIVOT=x,y donne le centre annoté en pixels du PNG entier.
+    /// SYNFUS_SORT_ARME=1 impose les chevrons, sans repli sur le contour de la cible.
+    @Test("Du plateau et du cœur à la case d’arrivée", .enabled(if: ProcessInfo.processInfo.environment["SYNFUS_PIVOT"] != nil))
+    func viseeSurCapture() async throws {
+        let env = ProcessInfo.processInfo.environment
+        let chemin = try #require(env["SYNFUS_PLATEAU"])
+        let image = try #require(SimulationCapture.charger(chemin))
+        let taille = CGSize(width: image.width, height: image.height)
+        let xy = try #require(env["SYNFUS_PIVOT"]).split(separator: ",").compactMap { Double($0) }
+        try #require(xy.count == 2)
+        let attendu = CGPoint(x: xy[0], y: xy[1])
+        let lu = ViseePanel.lirePlateau(image, recaler: true, connue: nil, pointeur: [])
+        let grille = try #require(lu.trouvee)
+        let arme = env["SYNFUS_SORT_ARME"] == "1"
+        let contour = lu.pivot.map { grille.caseSous(fraction: $0, contenu: taille) }
+        let chevron = lu.chevron.map { grille.caseSous(fraction: $0, contenu: taille) }
+        var pivot = SuiviPivot()
+        let premier = pivot.lu(contour: contour, chevron: chevron, pivot: nil, sortArme: arme)
+        #expect(premier == nil)
+        let second = pivot.lu(contour: contour, chevron: chevron, pivot: nil, sortArme: arme)
+        let joueur = try #require(second)
+        let centre = try #require(lu.chevron ?? lu.pivot)
+        let erreur = hypot(centre.x * taille.width - attendu.x, centre.y * taille.height - attendu.y)
+        #expect(erreur < grille.a(taille) / 8)
+        #expect(grille.caseSous(fraction: CGPoint(x: attendu.x / taille.width, y: attendu.y / taille.height), contenu: taille) == joueur)
+        let coeur = try #require(SimulationCapture.zone(.vieParDefaut, dans: image, pleinEcran: true))
+        let moteur = MoteurOCR()
+        guard case .lue(_, let lignes, _, _, _) = await moteur.lire(image: coeur, precedente: nil, mesure: .zone)
+        else { Issue.record("Cœur illisible"); return }
+        let vie = try #require(Harebourg.vie(lignes))
+        let pv = try #require(vie.pourcentage(maxConnu: nil))
+        Sortie.dire("Écart au centre annoté \(erreur) px, vie \(pv) %")
+        if let attendu = env["SYNFUS_PV"].flatMap(Double.init) { #expect(abs(pv - attendu) < 0.1) }
+        var suivi = SuiviConfusion()
+        let date = Date()
+        suivi.combat("A", avant: nil, apres: .monTour(fin: nil), le: date)
+        suivi.vie(vie, perso: "A", le: date)
+        let estimation = try #require(suivi.estimation("A"))
+        let cible = joueur + GrilleIso.Case(2, -1)
+        let arrivee = try #require(ViseeHarebourg.arrivees(survolee: cible, lanceur: joueur,
+                                                          estimation: estimation, portee: PorteeSort()).first)
+        if pv > 92 { #expect(arrivee.position == joueur + GrilleIso.Case(1, 2)) }
+    }
 }

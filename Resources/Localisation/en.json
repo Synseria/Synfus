@@ -398,6 +398,7 @@
   "forgemagie.difficulte.impossible": "Impossible",
   "forgemagie.difficulte.impossible.ligne": "%@ cannot exceed %lld: the target is above its cap.",
   "forgemagie.difficulte.impossible.objet": "The wanted overs and exos weigh more than 101: the game does not allow it.",
+  "forgemagie.difficulte.partielle": "Incomplete reading",
   "forgemagie.difficulte.sansFin": "More than %lld runes: in the simulated attempts, losses undo the roll faster than it rises. Lower some targets, or build a remainder first.",
   "forgemagie.epingler": "Pin the item: put back on the workshop, it gets its targets back",
   "forgemagie.exo.poids": "exo %@",

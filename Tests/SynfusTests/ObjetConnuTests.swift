@@ -62,6 +62,18 @@ struct ObjetConnuTests {
         }
     }
 
+    @Test("Sur les Ailes lues, le conseil suit le jet parfait puis les objectifs du joueur")
+    func conseilSurAiles() throws {
+        let atelier = try lu(FixturesAtelierFM.apresTroisRunes)
+        let objet = try #require(ObjetConnu.reconnaitre(atelier.lignesLues, parmi: [rival, ailes]))
+        let etat = ConseilFM.Etat(objet: atelier.objet, mins: atelier.mins, reliquat: try #require(atelier.reliquat), niveau: objet.niveau)
+        let parfait = ConseilFM.propositions(etat, cibles: [:], catalogue: catalogue)
+        #expect(Set(parfait.map { $0.rune.effet }) == [125, 174])
+        let cible = ConseilFM.propositions(etat, cibles: [174: 49], catalogue: catalogue)
+        #expect(cible.map { $0.rune.effet } == [125])
+        #expect(ConseilFM.propositions(etat, cibles: [174: 49, 125: 34], catalogue: catalogue).isEmpty)
+    }
+
     @Test("Un min mal lu sur trois lignes est toléré ; deux objets qui conviennent autant, aucun")
     func tolerance() {
         let lues: [ObjetConnu.LigneLue] = [.init(effet: 125, min: 36, max: 45), .init(effet: 174, min: 157, max: 200),
@@ -87,15 +99,17 @@ struct ObjetConnuTests {
             AtelierFM(objet: ObjetFM(lignes: lignes), inconnues: [], mins: mins, reliquat: 0, historique: [], cadre: .zero, cadreTable: .zero)
         }
         var suivi = SuiviFM()
-        suivi.lu(atelier([.init(effet: 125, valeur: 40, max: 45), .init(effet: 174, valeur: 180, max: 200)],
+        suivi.lu(atelier([.init(effet: 125, valeur: 40, max: 4), .init(effet: 174, valeur: 180, max: 200)],
                          mins: [125: 36, 174: 151]), catalogue: catalogue, sure: true)
         suivi.reconnu(ailes)
+        #expect(!suivi.lectureComplete)
         #expect(suivi.jetsJamaisVus == [.init(effet: 158, min: 151, max: 200)])
         // La table défile : la Vitalité sort de la vue, les Pods y entrent ; un max mal lu est corrigé.
         suivi.lu(atelier([.init(effet: 174, valeur: 180, max: 20), .init(effet: 158, valeur: 160, max: 200)],
                          mins: [174: 151, 158: 151]), catalogue: catalogue, sure: true)
         #expect(suivi.atelier?.objet.lignes == [.init(effet: 125, valeur: 40, max: 45), .init(effet: 158, valeur: 160, max: 200),
                                                .init(effet: 174, valeur: 180, max: 200)])
+        #expect(suivi.lectureComplete)
         #expect(suivi.jetsJamaisVus.isEmpty)
         #expect(suivi.comptes.isEmpty)
         // Un autre objet sur l'atelier : tout repart de zéro.
@@ -126,6 +140,9 @@ struct ObjetConnuTests {
             "$and[2][effects][$elemMatch][characteristic]=11", "$and[2][effects][$elemMatch][from]=36",
             "$and[2][effects][$elemMatch][to]=45"])
         #expect(requete.cle == "11:36-45 1:1-1 44:151-200")
+        let replis = requete.replis(catalogue: petit)
+        #expect(Set(replis.map(\.cle)) == ["11:36-45 44:151-200", "11:36-45 1:1-1", "1:1-1 44:151-200"])
+        #expect(replis.allSatisfy { $0.replis(catalogue: petit).isEmpty })
         // Un malus seul : rien à demander.
         #expect(ObjetsConnusDofusDB.requete([.init(effet: 125, min: -10, max: -5)], catalogue: petit) == nil)
     }
@@ -153,6 +170,12 @@ struct ObjetConnuTests {
         let objet = try #require(ObjetConnu.reconnaitre(lues, parmi: candidats))
         Sortie.dire("\(objet.nom("fr")) niveau \(objet.niveau), \(candidats.count) candidat(s), icônes \(vrai.icones.count)")
         #expect(objet.id == 8919)
+        let erreur = lues.map { ligne in
+            ligne.effet == 174 ? ObjetConnu.LigneLue(effet: 174, min: 157, max: 200) : ligne
+        }
+        let incertaine = try #require(ObjetsConnusDofusDB.requete(erreur, catalogue: vrai))
+        let possibles = try await ObjetsConnusDofusDB.candidats(incertaine, catalogue: vrai)
+        #expect(ObjetConnu.reconnaitre(erreur, parmi: possibles)?.id == 8919)
         #expect(vrai.icone(125)?.absoluteString == "https://dofusdb.fr/icons/characteristics/tx_vitality.png")
         // Les exos lourdes : PA, PM, PO.
         #expect(ProbabilitesFM.exosLourdes.map { vrai.effets[$0]?.nom ?? "?" }.sorted() == ["PA", "PM", "Portée"])
@@ -177,15 +200,14 @@ struct ObjetConnuTests {
     }
 
     @Test("Une cible sur une ligne pas encore lue n'est ni conseillée ni une exo")
-    @MainActor func cibleHorsDeLaVue() {
+    func cibleHorsDeLaVue() throws {
         var suivi = SuiviFM()
         suivi.lu(AtelierFM(objet: ObjetFM(lignes: [.init(effet: 125, valeur: 40, max: 45)]), inconnues: [], mins: [125: 36], reliquat: 0,
                            historique: [], cadre: .zero, cadreTable: .zero), catalogue: catalogue, sure: true)
         suivi.reconnu(ailes)
-        let modele = ForgemagieModele.shared
-        modele.poserPourCaptures(catalogue: catalogue, suivi: suivi, perso: "Amarine", cibles: [174: 190, 123: 3], difficulte: nil)
-        #expect(modele.ciblesLues == [123: 3])
-        #expect(!modele.propositions(nombre: 5).contains { $0.rune.effet == 174 })
-        modele.arreter()
+        let cibles = suivi.ciblesLues([174: 190, 123: 3])
+        let etat = ConseilFM.Etat(objet: try #require(suivi.atelier).objet)
+        #expect(cibles == [123: 3])
+        #expect(!ConseilFM.propositions(etat, cibles: cibles, catalogue: catalogue).contains { $0.rune.effet == 174 })
     }
 }

@@ -205,8 +205,7 @@ struct SeanceForgemagie: View {
         var montrees = atelier.objet.lignes.map { LigneMontree(ligne: $0, lue: true, voulue: false) }
 
         //Exos voulues, pas encore posées : ni sur l'objet lu, ni dans ses jets pas encore lus
-        let jamaisVus = Set(suivi.jetsJamaisVus.map(\.effet))
-        for effet in modele.cibles.keys.sorted() where atelier.objet.ligne(effet) == nil && !jamaisVus.contains(effet) {
+        for effet in modele.ciblesLues.keys.sorted() where atelier.objet.ligne(effet) == nil {
             montrees.append(LigneMontree(ligne: ObjetFM.Ligne(effet: effet, valeur: 0, max: nil, exo: true), lue: true, voulue: true))
         }
 
@@ -257,7 +256,7 @@ struct SeanceForgemagie: View {
             Text(L("forgemagie.difficulte"))
                 .font(Jetons.typoMeta.font)
                 .foregroundStyle(Color.jeton(\.encre2))
-            if let difficulte = modele.difficulte {
+            if suivi.lectureComplete, let difficulte = modele.difficulte {
                 JaugeFM(part: Double(difficulte.pourcent) / 100, teinte: Color.jeton(Self.teinte(difficulte)))
                 Text(Self.valeur(difficulte))
                     .font(Jetons.typoCorps.font)
@@ -265,7 +264,7 @@ struct SeanceForgemagie: View {
                     .foregroundStyle(Color.jeton(Self.teinte(difficulte)))
             } else {
                 Spacer(minLength: 0)
-                Text(L("forgemagie.difficulte.calcul"))
+                Text(suivi.lectureComplete ? L("forgemagie.difficulte.calcul") : L("forgemagie.difficulte.partielle"))
                     .font(Jetons.typoMeta.font)
                     .foregroundStyle(Color.jeton(\.encre3))
             }
@@ -322,7 +321,7 @@ struct SeanceForgemagie: View {
     /// Les runes conseillées : voilées le temps de la lecture après un clic, elles conseillaient l'objet d'avant.
     private var conseilsVoiles: some View {
         VStack(alignment: .leading, spacing: Jetons.espace1) { listeConseils }
-            .opacity(modele.enLecture ? Jetons.opaciteDesactive : 1)
+            .opacity(modele.enLecture || !suivi.confirme ? Jetons.opaciteDesactive : 1)
             .animation(Jetons.courbeStandard.animation(Jetons.dureeRapide), value: modele.enLecture)
     }
 
@@ -333,7 +332,8 @@ struct SeanceForgemagie: View {
     private var listeConseils: some View {
         let propositions = modele.propositions(nombre: Self.conseils)
         HStack {
-            Text(propositions.isEmpty ? L("forgemagie.conseil.atteint") : L("forgemagie.conseil.titre"))
+            Text(suivi.lectureComplete && modele.difficulte?.verdict == .atteinte
+                 ? L("forgemagie.conseil.atteint") : L("forgemagie.conseil.titre"))
                 .font(Jetons.typoMeta.font)
                 .foregroundStyle(Color.jeton(\.encre2))
             Spacer(minLength: 0)

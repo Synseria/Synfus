@@ -3,7 +3,7 @@ import Foundation
 /**
  * Objets candidats d'une lecture de l'atelier, chez DofusDB - Ceux qui portent ses lignes, bornes comprises
  *
- * Une requête par jeu de lignes : jusqu'à trois lignes positives, chacune par
+ * Jusqu'à trois lignes positives, chacune par
  * sa caractéristique et ses bornes (`$and` de `$elemMatch` ; l'identifiant
  * d'effet ne se filtre pas ainsi chez DofusDB, la caractéristique si).
  */
@@ -15,6 +15,17 @@ enum ObjetsConnusDofusDB {
     struct Requete: Equatable, Sendable {
         let cle: String
         let filtres: [URLQueryItem]
+        let lignes: [ObjetConnu.LigneLue]
+
+        /// Un chiffre erroné peut exclure le bon objet de la requête exacte.
+        func replis(catalogue: CatalogueFM) -> [Requete] {
+            guard ObjetConnu.ecartsTolere(lignes.count) > 0 else { return [] }
+            return lignes.indices.compactMap { index in
+                var paire = lignes
+                paire.remove(at: index)
+                return ObjetsConnusDofusDB.requete(paire, catalogue: catalogue)
+            }
+        }
     }
 
     /**
@@ -43,19 +54,30 @@ enum ObjetsConnusDofusDB {
 
         //Retour de la requête et de sa clé
         let cle = lignes.map { "\($0.1):\($0.0.min)-\($0.0.max)" }.sorted().joined(separator: " ")
-        return Requete(cle: cle, filtres: filtres)
+        return Requete(cle: cle, filtres: filtres, lignes: lignes.map { $0.0 })
     }
 
-    /**
-     * Candidats d'une requête - Une page de DofusDB au plus
-     */
+    /// Sans réponse exacte, comparer toutes les paires avant de décider si le résultat est unique.
     static func candidats(_ requete: Requete, catalogue: CatalogueFM) async throws -> [ObjetConnu] {
+        guard let exacts = try await pageComplete(requete, catalogue: catalogue) else { return [] }
+        guard exacts.isEmpty else { return exacts }
+        var possibles = Set<ObjetConnu>()
+        for paire in requete.replis(catalogue: catalogue) {
+            try Task.checkCancellation()
+            guard let objets = try await pageComplete(paire, catalogue: catalogue) else { return [] }
+            possibles.formUnion(objets)
+        }
+        return Array(possibles)
+    }
+
+    /// Une page tronquée pourrait cacher un deuxième candidat tout aussi plausible.
+    private static func pageComplete(_ requete: Requete, catalogue: CatalogueFM) async throws -> [ObjetConnu]? {
         //Une page d'objets, leurs effets compris
         let page: DofusDB.Page<ObjetConnu.Reponse> = try await DofusDB.page(
             "items", requete.filtres + DofusDB.selection(ObjetConnu.Reponse.champs)
                 + [URLQueryItem(name: "$limit", value: "\(DofusDB.parPage)")])
 
-        //Objets tirés des réponses
+        guard page.total <= page.data.count else { return nil }
         return page.data.map { ObjetConnu($0, catalogue: catalogue) }
     }
 }

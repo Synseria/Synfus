@@ -354,4 +354,16 @@ struct HarebourgTests {
         suivi.combat("A", avant: .monTour(fin: nil), apres: .horsCombat, le: t0.addingTimeInterval(60))
         #expect(suivi.estimation("A") == nil)
     }
+
+    @Test("Un nouveau combat n’hérite ni du réglage manuel ni des PV du tour précédent")
+    func remiseAZeroEnTour() {
+        var suivi = SuiviConfusion()
+        suivi.combat("A", avant: nil, apres: .monTour(fin: nil), le: t0)
+        suivi.vie(.pourcentage(55), perso: "A", le: t0)
+        suivi.choisir(.horaire, perso: "A")
+        suivi.nouveauCombat()
+        #expect(suivi.estimation("A") == nil)
+        suivi.vie(.points(actuels: 2400, max: 3000), perso: "A", le: t0)
+        #expect(suivi.estimation("A")?.confusion == .contreHoraire)
+    }
 }

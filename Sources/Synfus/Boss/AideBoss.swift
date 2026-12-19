@@ -163,9 +163,7 @@ final class AideBoss: ObservableObject {
             if etat == .placement, avant != .placement, combatEngage {
                 combatEngage = false
                 // Tous les persos : un perso jamais vu en placement garderait ce qu'il avait.
-                session = SessionBoss()
-                visee = ViseeHarebourg()
-                suivi.nouveauCombat()
+                reinitialiserCombat()
             }
             suivi.combat(perso, avant: avant, apres: etat, le: maintenant)
             tours.combat(perso, avant: avant, apres: etat)
@@ -209,9 +207,15 @@ final class AideBoss: ObservableObject {
 
     /// Repartir d'un panneau propre quand Synfus n'a pas lu le placement.
     func nouveauCombat() {
-        session = SessionBoss()
-        suivi.nouveauCombat()
+        reinitialiserCombat()
         pourLePersoDevant { tours.recommencer(perso: $0) }
+    }
+
+    private func reinitialiserCombat() {
+        session = SessionBoss()
+        oublierPivots()
+        suivi.nouveauCombat()
+        ViseePanel.shared.nouveauCombat()
     }
 
     /// Un geste qui note quelque chose du combat en cours.

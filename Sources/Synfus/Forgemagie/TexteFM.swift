@@ -21,7 +21,7 @@ enum TexteFM {
     static func reliquat(_ lignes: [String]) -> Double? {
         for ligne in lignes {
             let texte = ligne.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
-            if let match = texte.firstMatch(of: /reliquat\s*[:;.]?\s*(-?\d+(?:[.,]\d+)?)/) {
+            if let match = texte.firstMatch(of: /^\s*reliquat\s*[:;.]?\s*(\d+(?:[.,]\d+)?)\s*$/) {
                 return Double(match.1.replacing(",", with: "."))
             }
         }

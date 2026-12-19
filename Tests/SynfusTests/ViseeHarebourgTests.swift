@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import Testing
 @testable import Synfus
 
@@ -100,6 +101,17 @@ struct ViseeHarebourgTests {
                                sortPrepare: true, pointeurSurLeJeu: true, survoleeVisable: true)
     }
 
+    @Test("La souris sortie de portée peut y rentrer sans attendre la veille du plateau")
+    func mouvement() {
+        var e = active
+        e.survoleeVisable = false
+        #expect(ViseeHarebourg.suivrePointeur(e))
+        e.pointeurSurLeJeu = false
+        #expect(ViseeHarebourg.suivrePointeur(e))
+        e.sortPrepare = false
+        #expect(!ViseeHarebourg.suivrePointeur(e))
+    }
+
     @Test("Tout réuni : le calque dessine")
     func toutReuni() {
         #expect(ViseeHarebourg.inactive(active) == nil)
@@ -142,6 +154,21 @@ struct ViseeHarebourgTests {
         #expect(ViseeHarebourg.raisonAffichee(.reglage, avant: .sansLanceur, dofusDevant: false) == .reglage)
         // Dofus devant : la raison d'à l'instant.
         #expect(ViseeHarebourg.raisonAffichee(.pasSonTour, avant: .sansLanceur, dofusDevant: true) == .pasSonTour)
+    }
+
+    @Test("Du cœur de vie à la case atteinte pour une visée décentrée dans les cinq tranches")
+    func vieEtImpact() throws {
+        let date = Date()
+        for (vie, impact) in [(100, Case(6, 10)), (80, Case(2, 4)), (60, Case(1, 9)), (40, Case(2, 4)), (20, Case(6, 10))] {
+            for texte in ["\(vie)%", "\(vie * 40) / 4000"] {
+                var suivi = SuiviConfusion()
+                suivi.combat("A", avant: nil, apres: .monTour(fin: nil), le: date)
+                suivi.vie(try #require(Harebourg.vie([texte])), perso: "A", le: date)
+                let estimee = try #require(suivi.estimation("A"))
+                let resultat = arrivees(survolee: Case(7, 5), lanceur: Case(4, 7), estimation: estimee)
+                #expect(resultat == [.init(position: impact, principale: true)])
+            }
+        }
     }
 }
 

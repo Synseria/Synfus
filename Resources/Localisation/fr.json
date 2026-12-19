@@ -398,6 +398,7 @@
   "forgemagie.difficulte.impossible": "Impossible",
   "forgemagie.difficulte.impossible.ligne": "%@ ne dépasse pas %lld : la cible passe son plafond.",
   "forgemagie.difficulte.impossible.objet": "Les overs et exos voulus pèsent plus de 101 : le jeu ne le permet pas.",
+  "forgemagie.difficulte.partielle": "Lecture incomplète",
   "forgemagie.difficulte.sansFin": "Plus de %lld runes : sur les essais simulés, les pertes défont le jet plus vite qu'il ne monte. Baisse des cibles, ou crée du reliquat d'abord.",
   "forgemagie.epingler": "Épingler l'objet : reposé sur l'atelier, il retrouve ses cibles",
   "forgemagie.exo.poids": "exo %@",

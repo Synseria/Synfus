@@ -11,6 +11,8 @@
 struct SuiviPivot: Equatable, Sendable {
     /** Dernière case vue cernée, confirmée ou non **/
     private(set) var vue: GrilleIso.Case?
+    private var manque = false
+    private var chevronsVus = false
     /** Relevés encore aux chevrons seuls depuis que le sort a été désarmé **/
     private var attente = 0
 
@@ -31,10 +33,17 @@ struct SuiviPivot: Equatable, Sendable {
         attente = sortArme ? Self.relevesApresSort : max(0, attente - 1)
 
         //Chevrons purs d'abord, la marque du jeu ; le contour en repli hors sort. Rien de net : le pivot reste
-        guard let contour = prudent ? chevron : chevron ?? contour else { return nil }
+        guard let contour = prudent ? chevron : chevron ?? contour else {
+            //Une image masquée est tolérée, deux interrompent la confirmation.
+            if manque { vue = nil }
+            manque = true
+            return nil
+        }
 
-        //Seconde lecture identique ailleurs que le pivot : le perso y est
-        let confirmee = vue == contour
+        //Un liseré seul ne confirme jamais un chevron pendant le lancer.
+        let confirmee = vue == contour && (!prudent || chevronsVus)
+        manque = false
+        chevronsVus = chevron != nil
         vue = contour
 
         //Retour de la case à marquer
@@ -46,7 +55,6 @@ struct SuiviPivot: Equatable, Sendable {
      */
     mutating func oublier() {
         //Effacement de la case vue et de l'attente
-        vue = nil
-        attente = 0
+        self = SuiviPivot()
     }
 }

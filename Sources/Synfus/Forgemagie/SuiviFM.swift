@@ -21,6 +21,15 @@ struct SuiviFM: Equatable, Sendable {
     private(set) var objetConnu: ObjetConnu?
     /// La lecture vue une fois, en attente de confirmation.
     private var brouillon: AtelierFM?
+    var confirme: Bool { atelier != nil && brouillon == nil }
+
+    /// Une ligne illisible ou encore hors écran empêche de conclure sur le jet entier.
+    var lectureComplete: Bool {
+        guard confirme, let atelier, atelier.reliquat != nil, atelier.inconnues.isEmpty,
+              !atelier.objet.lignes.isEmpty, jetsJamaisVus.isEmpty else { return false }
+        return atelier.objet.lignes.allSatisfy { $0.max != nil || $0.exo }
+    }
+
     /// Les jets max de l'objet, par effet, lus pendant la séance.
     private var maxConnus: [Int: Int] = [:]
     /** Dernière valeur lue de chaque ligne de l'objet : hors de la vue, elle reste **/
@@ -31,18 +40,19 @@ struct SuiviFM: Equatable, Sendable {
     @discardableResult
     mutating func lu(_ lecture: AtelierFM, catalogue: CatalogueFM, sure: Bool = false) -> FusionFM? {
         //Confirmation : sûre d'emblée, ou la même qu'à la lecture d'avant
-        let provisoire = completer(lecture)
-        guard sure || brouillon.map({ Self.memesValeurs($0, provisoire) }) == true else {
+        let contredit = objetConnu?.contreditPar(lecture.lignesLues) == true
+        let provisoire = contredit ? lecture : completer(lecture)
+        guard sure || brouillon.map({ Self.memesValeurs($0, provisoire) }) == true || (!contredit && atelier == provisoire) else {
             self.brouillon = provisoire
             return nil
         }
 
         //Autre objet que celui reconnu : la séance repart de zéro
-        if let connu = objetConnu, connu.contreditPar(lecture.lignesLues) { nouvelObjet() }
+        if contredit { nouvelObjet() }
 
         //Lecture retenue, complétée par l'objet et les lignes vues avant
         let complete = completer(lecture)
-        self.brouillon = complete
+        brouillon = nil
         defer {
             atelier = complete
             for ligne in complete.objet.lignes { if let max = ligne.max { maxConnus[ligne.effet] = max } }
@@ -73,7 +83,11 @@ struct SuiviFM: Equatable, Sendable {
     mutating func reconnu(_ objetConnu: ObjetConnu) {
         //Objet retenu, lecture en place complétée par lui
         self.objetConnu = objetConnu
-        if let atelier { self.atelier = completer(atelier) }
+        if let atelier {
+            let complete = completer(atelier)
+            self.atelier = complete
+            for ligne in complete.objet.lignes { lignesVues[ligne.effet] = ligne }
+        }
     }
 
     /**
@@ -124,6 +138,17 @@ struct SuiviFM: Equatable, Sendable {
         return AtelierFM(objet: ObjetFM(lignes: lignes.sorted { $0.effet < $1.effet }), inconnues: lecture.inconnues, mins: mins,
                          reliquat: lecture.reliquat, historique: lecture.historique, cadre: lecture.cadre,
                          cadreTable: lecture.cadreTable, runes: lecture.runes)
+    }
+
+    /**
+     * Cibles que le conseil voit - Sans celles des lignes de l'objet que la table n'a pas encore montrées
+     *
+     * Leur valeur n'est pas lue : elles ne sont ni à conseiller, ni des exos.
+     */
+    func ciblesLues(_ cibles: [Int: Int]) -> [Int: Int] {
+        //Cibles hors des jets jamais lus
+        let jamaisVus = Set(jetsJamaisVus.map(\.effet))
+        return cibles.filter { !jamaisVus.contains($0.key) }
     }
 
     /// Deux lectures qui disent la même chose de l'objet.
@@ -210,5 +235,17 @@ extension SuiviFM {
             guard let rune else { return true }
             return fusion.gains.isEmpty || fusion.gains == [rune.effet: rune.puissance]
         }
+    }
+}
+
+/// Une lecture OCR ne peut être rejouée que sur les mêmes pixels du même atelier.
+struct LectureAtelierFM: Sendable {
+    let perso: String
+    let zone: ZoneEcran
+    let empreinte: Int
+    let atelier: AtelierFM
+
+    func identique(perso: String, zone: ZoneEcran, empreinte: Int?) -> Bool {
+        self.perso == perso && self.zone == zone && self.empreinte == empreinte
     }
 }

@@ -37,6 +37,13 @@ struct CatalogueFM: Equatable, Sendable {
         let poids: Double
     }
 
+    private struct Libelle: Hashable {
+        let nom: String
+        let pourcent: Bool
+    }
+
+    /// Les homonymes restent groupés pour refuser une lecture ambiguë.
+    private let parLibelle: [Libelle: [Effet]]
     let effets: [Int: Effet]
     /// Par effet, ses runes du plus léger au plus lourd.
     let runes: [Int: [Rune]]
@@ -99,6 +106,9 @@ struct CatalogueFM: Equatable, Sendable {
             }
         }
         self.effets = effets
+        parLibelle = Dictionary(grouping: effets.values) {
+            Libelle(nom: Ressemblance.normaliser($0.nom), pourcent: $0.pourcent)
+        }
         self.runes = runes
         icones = Dictionary(caracteristiques.compactMap { c in c.asset.map { (c.id, $0) } }, uniquingKeysWith: { premier, _ in premier })
     }
@@ -147,12 +157,27 @@ struct CatalogueFM: Equatable, Sendable {
     func effet(nomme lu: String, pourcent: Bool) -> Effet? {
         let cherche = Ressemblance.normaliser(lu)
         guard !cherche.isEmpty else { return nil }
-        let candidats = effets.values.filter { $0.pourcent == pourcent }.map { effet in
-            let nom = Ressemblance.normaliser(effet.nom)
-            return (effet, Ressemblance.distanceDansTexte(nom, cherche) + abs(nom.count - cherche.count))
-        }.sorted { $0.1 < $1.1 }
-        guard let meilleur = candidats.first, meilleur.1 <= Self.fautesTolerees(cherche),
-              candidats.count < 2 || candidats[1].1 > meilleur.1 else { return nil }
-        return meilleur.0
+        if let exacts = parLibelle[Libelle(nom: cherche, pourcent: pourcent)] {
+            return exacts.count == 1 ? exacts.first : nil
+        }
+        let forme = Ressemblance.Forme(cherche)
+        let tolerance = Self.fautesTolerees(cherche)
+        var scoreMin = tolerance + 1
+        var meilleur: Effet?
+        for (cle, groupe) in parLibelle where cle.pourcent == pourcent {
+            let limite = min(scoreMin, tolerance)
+            let ecart = abs(cle.nom.count - cherche.count)
+            guard ecart <= limite,
+                  let distance = Ressemblance.distanceDansTexte(Ressemblance.Forme(cle.nom), forme, auPlus: limite - ecart)
+            else { continue }
+            let score = distance + ecart
+            if score < scoreMin {
+                meilleur = groupe.count == 1 ? groupe.first : nil
+            } else {
+                meilleur = nil
+            }
+            scoreMin = score
+        }
+        return meilleur
     }
 }

@@ -72,6 +72,19 @@ final class ViseePanel: ObservableObject {
         prefs.$bossChoisi.receive(on: DispatchQueue.main).sink(receiveValue: revoir).store(in: &abonnements)
     }
 
+    /// Deux combats peuvent commencer au même numéro de tour pour le même personnage.
+    func nouveauCombat() {
+        releves?.cancel()
+        releves = nil
+        tourCale = nil
+        grille = nil
+        pivotVu.oublier()
+        portee = PorteeSort()
+        suivi?.invalidate()
+        suivi = nil
+        montrer(nil, cible: nil)
+    }
+
     /// Avec les panneaux du jeu (`PanneauxJeu.revoir`) : au changement d'app.
     func revoirVisibilite(force _: Bool) { revoir() }
 
@@ -103,8 +116,11 @@ final class ViseePanel: ObservableObject {
             releves?.cancel()
             releves = nil
         }
-        // Tout est là sauf, peut-être, le pointeur : on le suit.
-        let pointeurSuivi = [nil, .horsDuJeu].contains(ViseeHarebourg.inactive(entrees)) && entrees.contenu != nil
+        suivre()
+    }
+
+    private func reglerSuivi(_ entrees: ViseeHarebourg.Entrees) {
+        let pointeurSuivi = ViseeHarebourg.suivrePointeur(entrees)
         if pointeurSuivi, suivi == nil {
             suivi = Timer.scheduledTimer(withTimeInterval: Self.intervalleSuivi, repeats: true) { _ in
                 MainActor.assumeIsolated { ViseePanel.shared.suivre() }
@@ -113,7 +129,6 @@ final class ViseePanel: ObservableObject {
             suivi?.invalidate()
             suivi = nil
         }
-        suivre()
     }
 
     /// Le pointeur est-il sur une fenêtre de Synfus qui prend les clics (panneau,
@@ -141,6 +156,7 @@ final class ViseePanel: ObservableObject {
         e.lanceur = aide.visee.lanceur(cible.perso)
         e.confusion = aide.suivi.estimation(cible.perso) != nil
         e.sortPrepare = persoPortee == cible.perso && portee.sortPrepare
+            && tourCale?.perso == cible.perso && tourCale?.tour == aide.tours.tour(cible.perso)
         let fraction = cible.pointeur()
         e.pointeurSurLeJeu = fraction != nil && !surSynfus()
         if let fraction, let grille = e.grille {
@@ -163,7 +179,7 @@ final class ViseePanel: ObservableObject {
     // MARK: - Relevé du plateau
 
     /// Ce qu'une capture donne, lu hors du fil principal.
-    private struct Lecture: Sendable {
+    struct Lecture: Sendable {
         /// La grille retrouvée, si elle était recherchée.
         var trouvee: GrilleIso?
         /// Le centre de la case cernée de blanc, en fractions du contenu.
@@ -221,17 +237,17 @@ final class ViseePanel: ObservableObject {
      */
     private func relever(_ perso: String) async {
         //Grille à recaler à chaque nouveau tour, ou pour un autre perso
-        let tour = AideBoss.shared.tour
+        let tour = AideBoss.shared.tours.tour(perso)
         let recaler = tourCale.map { $0.perso != perso || $0.tour != tour } ?? true
         let connue = grille
 
         //Pointeur avant la capture, depuis le relevé précédent
         let avant = cible?.pointeur()
-        let precedent = pointeurPrecedent
+        let precedent = recaler ? nil : pointeurPrecedent
 
         //Capture, pointeur après elle, puis lecture hors du fil principal, chronométrées
         let debut = Date()
-        guard let capture = await LecteurEcran.shared.imageDevant(region: .entiere), !Task.isCancelled else { return }
+        guard let capture = await LecteurEcran.shared.imageDevant(region: .entiere, perso: perso), !Task.isCancelled else { return }
         let capturee = Date()
         let apres = cible?.pointeur()
         pointeurPrecedent = apres
@@ -239,7 +255,9 @@ final class ViseePanel: ObservableObject {
         let lu = await Task.detached(priority: .userInitiated) {
             Self.lirePlateau(capture, recaler: recaler, connue: connue, pointeur: trajet)
         }.value
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, LecteurEcran.shared.persoAuPremierPlan == perso,
+              AideBoss.shared.tours.tour(perso) == tour, cible?.perso == perso,
+              case .monTour = LecteurEcran.shared.combats[perso] else { return }
         let taille = CGSize(width: capture.width, height: capture.height)
         DiagnosticVisee.shared.releve(perso: perso, tour: tour, capture: capturee.timeIntervalSince(debut),
                                       calcul: Date().timeIntervalSince(capturee), contour: lu.pivot != nil)
@@ -252,12 +270,11 @@ final class ViseePanel: ObservableObject {
             tourCale = (perso, tour)
             if connue.map({ !$0.coincide(avec: trouvee, contenu: taille) }) ?? true {
                 grille = trouvee
-                AideBoss.shared.oublierPivots()
-                pivotVu.oublier()
                 portee = PorteeSort()
+                AideBoss.shared.oublierPivots()
             }
         } else if recaler {
-            //À recaler sans grille retrouvée : rien de lu sur l'ancienne
+            suivre()
             return
         }
 
@@ -299,7 +316,7 @@ final class ViseePanel: ObservableObject {
     /// grille employée — la connue si la retrouvée coïncide, celle des cases
     /// gardées — les cases mesurées et le centre de la case active, hors des
     /// cases du trajet du `pointeur` (fractions du contenu).
-    nonisolated private static func lirePlateau(_ capture: CGImage, recaler: Bool, connue: GrilleIso?, pointeur: [CGPoint]) -> Lecture {
+    nonisolated static func lirePlateau(_ capture: CGImage, recaler: Bool, connue: GrilleIso?, pointeur: [CGPoint]) -> Lecture {
         guard let image = ImageRVB(cgImage: capture) else { return Lecture() }
         let w = CGFloat(image.width), h = CGFloat(image.height)
         var lu = Lecture()
@@ -340,6 +357,7 @@ final class ViseePanel: ObservableObject {
 
     private func suivre() {
         let entrees = entrees()
+        reglerSuivi(entrees)
         let raison = ViseeHarebourg.inactive(entrees)
         let affichee = ViseeHarebourg.raisonAffichee(raison, avant: inactive, dofusDevant: cible != nil)
         if inactive != affichee { inactive = affichee }

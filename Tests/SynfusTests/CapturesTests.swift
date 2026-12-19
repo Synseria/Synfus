@@ -4,6 +4,7 @@ import Testing
 @testable import Synfus
 import SynseriaDesign
 
+#if DEBUG
 /// Les captures de la documentation et des notes de version : les vues de
 /// Synfus rendues hors écran, sur des données d'exemple — jamais un visuel du
 /// jeu. Ignoré sans `SYNFUS_CAPTURES=<dossier>` ; pour `docs/screenshots` :
@@ -799,3 +800,4 @@ struct CapturesTests {
         try png.write(to: url)
     }
 }
+#endif

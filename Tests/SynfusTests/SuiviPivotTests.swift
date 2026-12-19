@@ -74,4 +74,15 @@ struct SuiviPivotTests {
         #expect(suivi.lu(contour: Case(8, 1), chevron: Case(5, 4), pivot: Case(3, 4), sortArme: false) == nil)
         #expect(suivi.lu(contour: Case(8, 1), chevron: Case(5, 4), pivot: Case(3, 4), sortArme: false) == Case(5, 4))
     }
+
+    @Test("Une marque ancienne ou un liseré de cible ne confirment pas le joueur")
+    func marquePerdue() {
+        var suivi = SuiviPivot()
+        let caseVue = Case(1, 2)
+        _ = suivi.lu(contour: caseVue, chevron: nil, pivot: nil, sortArme: false)
+        for _ in 0..<2 { _ = suivi.lu(contour: nil, chevron: nil, pivot: nil, sortArme: false) }
+        #expect(suivi.lu(contour: caseVue, chevron: nil, pivot: nil, sortArme: false) == nil)
+        #expect(suivi.lu(contour: nil, chevron: caseVue, pivot: nil, sortArme: true) == nil)
+        #expect(suivi.lu(contour: nil, chevron: caseVue, pivot: nil, sortArme: true) == caseVue)
+    }
 }

@@ -13,6 +13,38 @@ struct AtelierFMTests {
 
     private func ligne(_ atelier: AtelierFM, _ effet: Int) -> ObjetFM.Ligne? { atelier.objet.ligne(effet) }
 
+    @Test("Le montant du reliquat est séparé du libellé et l’historique contient un autre chiffre")
+    func reliquatSepare() throws {
+        var textes = FixturesAtelierFM.apresTroisRunes.filter { $0.texte != "reliquat : 0.1" }
+        textes.insert(.init(texte: "reliquat : 99", cadre: CGRect(x: 0.4, y: 0.7, width: 0.1, height: 0.02)), at: 0)
+        var suivi = SuiviFM()
+        suivi.lu(try lu(textes), catalogue: catalogue, sure: true)
+        #expect(suivi.atelier?.reliquat == nil)
+        #expect(!suivi.lectureComplete)
+        textes.append(.init(texte: "0,1", cadre: CGRect(x: 0.43, y: 0.084, width: 0.02, height: 0.02)))
+        textes.append(.init(texte: "reliquat :", cadre: CGRect(x: 0.377, y: 0.084, width: 0.05, height: 0.02)))
+        let atelier = try lu(textes)
+        #expect(atelier.reliquat == 0.1)
+    }
+
+    @Test("Seuls les mêmes pixels du même atelier permettent de confirmer sans relire")
+    func lectureConfirmee() throws {
+        let atelier = try lu(FixturesAtelierFM.apresTroisRunes)
+        let lecture = LectureAtelierFM(perso: "A", zone: .entiere, empreinte: 12, atelier: atelier)
+        #expect(lecture.identique(perso: "A", zone: .entiere, empreinte: 12))
+        #expect(!lecture.identique(perso: "B", zone: .entiere, empreinte: 12))
+        #expect(!lecture.identique(perso: "A", zone: .init(atelier.cadreTable), empreinte: 12))
+        #expect(!lecture.identique(perso: "A", zone: .entiere, empreinte: nil))
+        #expect(!lecture.identique(perso: "A", zone: .entiere, empreinte: 13))
+        var suivi = SuiviFM()
+        suivi.lu(atelier, catalogue: catalogue)
+        #expect(!suivi.confirme)
+        suivi.lu(atelier, catalogue: catalogue)
+        #expect(suivi.confirme)
+        suivi.lu(try lu(FixturesAtelierFM.ecranEntier), catalogue: catalogue)
+        #expect(!suivi.confirme)
+    }
+
     @Test("La table qui défile : chaque ligne vue, son jet max à côté")
     func tableQuiDefile() throws {
         let atelier = try lu(FixturesAtelierFM.tableQuiDefile)

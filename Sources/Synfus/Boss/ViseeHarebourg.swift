@@ -80,7 +80,12 @@ struct ViseeHarebourg: Equatable, Sendable {
         dofusDevant || [.reglage, .pasHarebourg].contains(raison) ? raison : avant
     }
 
-    /// `nil` : le calque dessine.
+    /// Tant que seul le déplacement de la souris peut rendre la visée visible, suivre à chaque image.
+    static func suivrePointeur(_ e: Entrees) -> Bool {
+        e.contenu != nil && [nil, .horsDuJeu, .horsPortee].contains(inactive(e))
+    }
+
+    /// Sans motif d’inactivité, le calque dessine.
     static func inactive(_ e: Entrees) -> Inactive? {
         if !e.reglage { return .reglage }
         if !e.harebourg { return .pasHarebourg }

@@ -398,6 +398,7 @@
   "forgemagie.difficulte.impossible": "Imposible",
   "forgemagie.difficulte.impossible.ligne": "%@ no supera %lld: el objetivo pasa su tope.",
   "forgemagie.difficulte.impossible.objet": "Los overs y exos buscados pesan más de 101: el juego no lo permite.",
+  "forgemagie.difficulte.partielle": "Lectura incompleta",
   "forgemagie.difficulte.sansFin": "Más de %lld runas: en los intentos simulados, las pérdidas deshacen la tirada más rápido de lo que sube. Baja objetivos o crea remanente primero.",
   "forgemagie.epingler": "Anclar el objeto: al volver al taller, recupera sus objetivos",
   "forgemagie.exo.poids": "exo %@",

@@ -596,13 +596,15 @@ final class LecteurEcran: ObservableObject {
         return (client.name, lignes, cadres, image, coupe)
     }
 
-    /// Une région du contenu du perso devant (fractions), à l'échelle de la
-    /// lecture ; `nil` sans perso devant, sans autorisation ou sans capture.
-    func imageDevant(region: ZoneEcran) async -> CGImage? {
-        guard WindowPreviewService.shared.authorized, let client = clientDevant else { return nil }
-        return await WindowPreviewService.shared.captureImage(
+    var persoAuPremierPlan: String? { clientAuPremierPlan?.name }
+
+    /// Une capture de calque ne vaut que pour la fenêtre restée devant.
+    func imageDevant(region: ZoneEcran, perso: String) async -> CGImage? {
+        guard WindowPreviewService.shared.authorized, let client = clientAuPremierPlan, client.name == perso else { return nil }
+        let image = await WindowPreviewService.shared.captureImage(
             client, region: region.rect, maxWidth: nil, inventaireGarde: true,
             contenu: CaptureContenu(pleinEcran: client.pleinEcran, normaliser: true))
+        return clientAuPremierPlan?.pid == client.pid ? image : nil
     }
 
     private func appliquerPosition(_ lignes: [String], nom: String) {

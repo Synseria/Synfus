@@ -81,7 +81,7 @@ struct AtelierFM: Equatable, Sendable {
         // Une infobulle peut porter elle aussi « Effets » : le premier en-tête complet compte.
         guard let en = textes.lazy.filter({ normal($0.texte).hasPrefix("effets") }).compactMap({ EnTete(textes, effets: $0) }).first
         else { return nil }
-        let reliquatVu = textes.first { TexteFM.reliquat([$0.texte]) != nil }
+        let reliquatVu = en.reliquat(textes)
         let haut = max(reliquatVu?.cadre.maxY ?? -.infinity,
                        textes.filter { normal($0.texte).hasPrefix("fusionner") }.map(\.cadre.maxY).max() ?? -.infinity)
         let pied = textes.first { normal($0.texte).contains("vider l historique") }
@@ -132,7 +132,7 @@ struct AtelierFM: Equatable, Sendable {
         for texte in colonne { occupe = occupe.union(texte.cadre) }
 
         return AtelierFM(objet: ObjetFM(lignes: lignes.sorted { $0.effet < $1.effet }), inconnues: inconnues, mins: mins,
-                         reliquat: reliquatVu.flatMap { TexteFM.reliquat([$0.texte]) }, historique: historique,
+                         reliquat: reliquatVu?.valeur, historique: historique,
                          cadre: occupe.union(table), cadreTable: table,
                          runes: en.colonnesRunes(textes, rangees: rangees).map { EmplacementsRunes(colonnes: $0, rangees: rangees) })
     }
@@ -150,6 +150,23 @@ struct AtelierFM: Equatable, Sendable {
         let cadre: CGRect
         let pa: DetectionZones.TexteVu?
         let ra: DetectionZones.TexteVu?
+
+        /// Le libellé et le nombre peuvent sortir séparément de Vision, dans un ordre quelconque.
+        func reliquat(_ textes: [DetectionZones.TexteVu]) -> (valeur: Double, cadre: CGRect)? {
+            let auDessus = textes.filter { $0.cadre.midY < cadre.minY && $0.cadre.midX >= cadre.minX - hauteur
+                && $0.cadre.midX <= cadre.maxX }
+            for titre in auDessus where AtelierFM.normal(titre.texte).hasPrefix("reliquat") {
+                if let valeur = TexteFM.reliquat([titre.texte]) { return (valeur, titre.cadre) }
+                let voisins = auDessus.filter {
+                    abs($0.cadre.midY - titre.cadre.midY) < hauteur / 2
+                        && $0.cadre.minX >= titre.cadre.maxX && $0.cadre.minX - titre.cadre.maxX < 2 * hauteur
+                }
+                guard let nombre = voisins.min(by: { $0.cadre.minX < $1.cadre.minX }),
+                      let valeur = TexteFM.reliquat([titre.texte + " " + nombre.texte]) else { continue }
+                return (valeur, titre.cadre.union(nombre.cadre))
+            }
+            return nil
+        }
 
         /// Le milieu des cases simple, Pa et Ra. Les en-têtes Pa et Ra sont
         /// calés à gauche de leur case (un cinquième de pas) ; les stocks lus

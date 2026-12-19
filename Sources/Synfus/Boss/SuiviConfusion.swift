@@ -122,11 +122,12 @@ struct SuiviConfusion: Equatable, Sendable {
     /// que le cœur n'écrit pas d'office, ne reviendrait pas.
     mutating func nouveauCombat() {
         comte = nil
+        anonyme = nil
+        // Une annonce encore visible dans le tchat ne doit pas être relue comme nouvelle.
         for perso in persos.keys {
-            persos[perso]?.vie = nil
-            persos[perso]?.vieLue = nil
-            persos[perso]?.maxConnu = nil
-            persos[perso]?.maxDouteux = nil
+            var neuf = Perso()
+            neuf.debutTour = persos[perso]?.debutTour
+            persos[perso] = neuf
         }
     }
 
