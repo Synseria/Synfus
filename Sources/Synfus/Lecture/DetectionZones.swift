@@ -72,17 +72,46 @@ enum DetectionZones {
         return ZoneEcran(x: c.midX - largeur / 2, y: c.minY - h * 3.2, largeur: largeur, hauteur: h * 4.6).bornee()
     }
 
-    /// Le pourcentage du cœur de vie, au bas de l'écran et au plus près du
-    /// centre, avec de quoi lire « 12 345 / 12 345 » s'il montre les points.
+    private static let largeurCoeur = ZoneEcran.vieParDefaut.largeur * 0.8
+    private static let hauteurCoeur = ZoneEcran.vieParDefaut.hauteur * 0.8
+
+    /// Une petite zone automatique plaquée au bas de la fiche de survol lit une résistance.
+    /// Conserver les tracés manuels et laisser le réglage intact.
+    static func zoneVie(_ zone: ZoneEcran) -> ZoneEcran {
+        let survol = ZoneEcran.survolParDefaut.rect
+        if survol.contains(CGPoint(x: zone.rect.midX, y: zone.rect.midY)),
+           zone.rect.maxY >= 0.999, abs(zone.largeur - largeurCoeur) < 0.0001,
+           abs(zone.hauteur - hauteurCoeur) < 0.0001 { return .vieParDefaut }
+        return zone
+    }
+
+    /// Le cœur affiche deux nombres superposés ou un pourcentage. Sous lui, laisser la place aux PA et PM.
     static func vie(_ textes: [TexteVu]) -> ZoneEcran? {
-        let pourcentages = textes.filter {
-            $0.cadre.minY > 0.6 && $0.cadre.midX > 0.2 && $0.cadre.midX < 0.8
-                && $0.texte.wholeMatch(of: /\s*\d{1,3}\s*%\s*/) != nil
+        let centre = ZoneEcran.vieParDefaut.rect.midX
+        let candidats = textes.filter {
+            $0.cadre.minY > 0.6 && (0.2...0.8).contains($0.cadre.midX)
+                && $0.cadre.midY < 1 - hauteurCoeur / 2
+        }.sorted { abs($0.cadre.midX - centre) < abs($1.cadre.midX - centre) }
+        let nombres = candidats.filter { Harebourg.nombreSeul($0.texte) != nil }
+        for haut in nombres {
+            for bas in nombres {
+                let h = max(haut.cadre.height, bas.cadre.height)
+                let ecart = bas.cadre.midY - haut.cadre.midY
+                guard ecart > 0.6 * h, ecart < 2 * h, abs(haut.cadre.midX - bas.cadre.midX) < h / 2,
+                      case .points(_, .some) = Harebourg.vie([haut.texte, bas.texte]) else { continue }
+                let c = haut.cadre.union(bas.cadre)
+                return ZoneEcran(c.insetBy(dx: -max(0, (ZoneEcran.vieParDefaut.largeur - c.width) / 2),
+                                           dy: -h / 2)).bornee()
+            }
         }
-        guard let coeur = pourcentages.min(by: { abs($0.cadre.midX - 0.5) < abs($1.cadre.midX - 0.5) }) else { return nil }
+        guard let coeur = candidats.first(where: {
+            !ZoneEcran.survolParDefaut.rect.contains(CGPoint(x: $0.cadre.midX, y: $0.cadre.midY))
+                && $0.texte.wholeMatch(of: /\s*\d{1,3}\s*%\s*/) != nil
+                && Double($0.texte.filter(\.isNumber)).map { $0 <= 100 } == true
+        }) else { return nil }
         let c = coeur.cadre
-        let largeur = max(c.width * 2, ZoneEcran.vieParDefaut.largeur * 0.8)
-        let hauteur = max(c.height * 3.4, ZoneEcran.vieParDefaut.hauteur * 0.8)
+        let largeur = max(c.width * 2, largeurCoeur)
+        let hauteur = max(c.height * 3.4, hauteurCoeur)
         return ZoneEcran(x: c.midX - largeur / 2, y: c.midY - hauteur / 2, largeur: largeur, hauteur: hauteur).bornee()
     }
 

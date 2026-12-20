@@ -196,20 +196,27 @@ struct RealCaptureTests {
         let attendu = CGPoint(x: xy[0], y: xy[1])
         let lu = ViseePanel.lirePlateau(image, recaler: true, connue: nil, pointeur: [])
         let grille = try #require(lu.trouvee)
+        let debut = ContinuousClock.now
+        let suivant = ViseePanel.lirePlateau(image, recaler: false, connue: grille, pointeur: [], portee: lu.portee)
+        Sortie.dire("Lecture à grille connue \(debut.duration(to: .now))")
+        #expect(suivant.chevron == lu.chevron)
         let arme = env["SYNFUS_SORT_ARME"] == "1"
         let contour = lu.pivot.map { grille.caseSous(fraction: $0, contenu: taille) }
         let chevron = lu.chevron.map { grille.caseSous(fraction: $0, contenu: taille) }
         var pivot = SuiviPivot()
         let premier = pivot.lu(contour: contour, chevron: chevron, pivot: nil, sortArme: arme)
         #expect(premier == nil)
-        let second = pivot.lu(contour: contour, chevron: chevron, pivot: nil, sortArme: arme)
+        let second = pivot.lu(contour: suivant.pivot.map { grille.caseSous(fraction: $0, contenu: taille) },
+                              chevron: suivant.chevron.map { grille.caseSous(fraction: $0, contenu: taille) },
+                              pivot: nil, sortArme: arme)
         let joueur = try #require(second)
         let centre = try #require(lu.chevron ?? lu.pivot)
         let erreur = hypot(centre.x * taille.width - attendu.x, centre.y * taille.height - attendu.y)
         #expect(erreur < grille.a(taille) / 8)
         #expect(grille.caseSous(fraction: CGPoint(x: attendu.x / taille.width, y: attendu.y / taille.height), contenu: taille) == joueur)
-        let coeur = try #require(SimulationCapture.zone(.vieParDefaut, dans: image, pleinEcran: true))
         let moteur = MoteurOCR()
+        let zone = DetectionZones.vie(await moteur.textes(image: image)) ?? .vieParDefaut
+        let coeur = try #require(SimulationCapture.zone(zone, dans: image, pleinEcran: true))
         guard case .lue(_, let lignes, _, _, _) = await moteur.lire(image: coeur, precedente: nil, mesure: .zone)
         else { Issue.record("Cœur illisible"); return }
         let vie = try #require(Harebourg.vie(lignes))

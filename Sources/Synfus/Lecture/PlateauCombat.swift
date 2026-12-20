@@ -11,20 +11,52 @@ struct ImageRVB: Sendable, Equatable {
     let pixels: [UInt8]
     /** Luminance de chaque pixel, calculée une fois : la grille la relit quatre fois par pixel **/
     private let lumas: [Int16]
+    /// Index du blanc par blocs de huit pixels de côté. La plupart des cases n'en ont aucun.
+    private let blocsBlancs: [Bool]
+    private let blancs: [Bool]
+    private static let coteBloc = 8
 
     init(width: Int, height: Int, pixels: [UInt8]) {
         precondition(pixels.count == width * height * 4)
         self.width = width
         self.height = height
         self.pixels = pixels
+        let cote = Self.coteBloc
+        let colonnes = (width + cote - 1) / cote
+        var masque = [Bool](repeating: false, count: width * height)
+        var blocs = [Bool](repeating: false, count: colonnes * ((height + cote - 1) / cote))
         lumas = pixels.withUnsafeBufferPointer { p in
             [Int16](unsafeUninitializedCapacity: width * height) { l, compte in
                 for i in 0..<(width * height) {
-                    l[i] = Int16((Int(p[4 * i]) * 299 + Int(p[4 * i + 1]) * 587 + Int(p[4 * i + 2]) * 114) / 1000)
+                    let r = Int(p[4 * i]), v = Int(p[4 * i + 1]), b = Int(p[4 * i + 2])
+                    l[i] = Int16((r * 299 + v * 587 + b * 114) / 1000)
+                    if b >= PlateauCombat.seuilBlanc, PlateauCombat.estBlanc((r, v, b)) {
+                        masque[i] = true
+                        blocs[(i / width / cote) * colonnes + (i % width) / cote] = true
+                    }
                 }
                 compte = width * height
             }
         }
+        blocsBlancs = blocs
+        blancs = masque
+    }
+
+    @inline(__always) func estBlanc(_ x: Int, _ y: Int) -> Bool { blancs[y * width + x] }
+
+    /// Rectangle englobant les branches, tolérance verticale des chevrons comprise.
+    func blancPossible(centre: CGPoint, a: CGFloat) -> Bool {
+        let cote = Self.coteBloc
+        let colonnes = (width + cote - 1) / cote
+        let marge = a / 2 + CGFloat(PlateauCombat.toleranceChevron)
+        let gauche = max(0, Int(centre.x - a)) / cote
+        let droite = min(width - 1, Int(centre.x + a)) / cote
+        let haut = max(0, Int(centre.y - marge)) / cote
+        let bas = min(height - 1, Int(centre.y + marge)) / cote
+        for y in haut...bas {
+            for x in gauche...droite where blocsBlancs[y * colonnes + x] { return true }
+        }
+        return false
     }
 
     /// Rendu sRGB 8 bits par CoreGraphics, à `hauteur` lignes au plus : la
@@ -229,7 +261,7 @@ enum PlateauCombat {
             for cy in ys.min()!...ys.max()! {
                 let c = GrilleIso.projeter(cx, cy, a: a, centre: grille.centre)
                 guard c.x > a, c.y > a / 2, c.x < CGFloat(image.width) - a, c.y < CGFloat(image.height) - a / 2,
-                      !visees.contains(GrilleIso.Case(cx, cy)) else { continue }
+                      !visees.contains(GrilleIso.Case(cx, cy)), image.blancPossible(centre: c, a: a) else { continue }
                 let score = contourBlanc(image, centre: c, a: a, chevronsSeuls: chevronsSeuls)
                 guard score >= seuilContour, !interieurRouge(image, centre: c, a: a),
                       grilleLocale(image, grille: grille, autour: c) >= seuilGrilleLocale else { continue }
@@ -311,9 +343,12 @@ enum PlateauCombat {
     /// La case retenue l'emporte au moins d'autant sur la suivante.
     static let avanceMin = 1.5
 
+    private static let sommets = [CGPoint(x: 0, y: -0.5), CGPoint(x: 1, y: 0), CGPoint(x: 0, y: 0.5), CGPoint(x: -1, y: 0)]
+    private static let branche = Array(stride(from: CGFloat(0.03), through: 0.27, by: 0.04))
+    private static let blancsRequis = Int((Double(branche.count) * seuilChevron).rounded(.up))
+
     /// Le contour blanc d'un losange réduit à `echelle`, côté par côté (haut-droit, bas-droit, bas-gauche, haut-gauche).
     private static func blancsParCote(_ image: ImageRVB, centre: CGPoint, a: CGFloat, echelle: CGFloat) -> [Double] {
-        let sommets = [CGPoint(x: 0, y: -0.5), CGPoint(x: 1, y: 0), CGPoint(x: 0, y: 0.5), CGPoint(x: -1, y: 0)]
         return (0..<4).map { cote in
             let debut = sommets[cote], fin = sommets[(cote + 1) % 4]
             var blancs = 0, total = 0
@@ -323,7 +358,7 @@ enum PlateauCombat {
                 let y = Int(centre.y + (debut.y + (fin.y - debut.y) * f) * a * echelle)
                 guard x >= 0, y >= 0, x < image.width, y < image.height else { continue }
                 total += 1
-                guard estBlanc(image.rvb(x, y)) else { continue }
+                guard image.estBlanc(x, y) else { continue }
                 // Le liseré de la case visée, voisine : bordé de rouge.
                 let bordeDeRouge = [0.1, 0.2, 0.3].contains { k in
                     let dx = Int((CGFloat(x) - centre.x) * k), dy = Int((CGFloat(y) - centre.y) * k)
@@ -339,6 +374,7 @@ enum PlateauCombat {
 
     /** Part blanche des deux branches d'un coin au-dessus de laquelle le chevron est vu **/
     static let seuilChevron = 0.6
+    static let toleranceChevron = 2
     /** Part blanche du milieu des côtés au-delà de laquelle le liseré est plein, pas en chevrons **/
     static let seuilMilieux = 0.25
 
@@ -353,14 +389,25 @@ enum PlateauCombat {
      * milieu des côtés vide aussi, ce que n'est pas le liseré plein d'une case visée.
      */
     private static func chevron(_ image: ImageRVB, centre: CGPoint, a: CGFloat, echelle: CGFloat, pur: Bool = false) -> Double {
-        //Sommets du losange : haut, droite, bas, gauche
-        let sommets = [CGPoint(x: 0, y: -0.5), CGPoint(x: 1, y: 0), CGPoint(x: 0, y: 0.5), CGPoint(x: -1, y: 0)]
         //Point blanc, à deux pixels près en hauteur : une branche fait trois à cinq pixels, la grille se retrouve au pixel près
         func blanc(_ p: CGPoint) -> Bool {
             let x = Int(centre.x + p.x * a * echelle), y = Int(centre.y + p.y * a * echelle)
-            return (-2...2).contains { dy in
-                x >= 0 && y + dy >= 0 && x < image.width && y + dy < image.height && estBlanc(image.rvb(x, y + dy))
+            guard x >= 0, x < image.width else { return false }
+            for ligne in (y - toleranceChevron)...(y + toleranceChevron) {
+                if ligne >= 0, ligne < image.height, image.estBlanc(x, ligne) { return true }
             }
+            return false
+        }
+
+        // Une branche trop peu blanche élimine le coin sans examiner sa deuxième branche.
+        func score(_ sommet: CGPoint, vers voisin: CGPoint) -> Double {
+            var blancs = 0
+            for (i, f) in branche.enumerated() {
+                let p = CGPoint(x: sommet.x + (voisin.x - sommet.x) * f, y: sommet.y + (voisin.y - sommet.y) * f)
+                if blanc(p) { blancs += 1 }
+                if blancs + branche.count - i - 1 < blancsRequis { return 0 }
+            }
+            return Double(blancs) / Double(branche.count)
         }
 
         //Meilleur coin : la moins blanche de ses deux branches, pointe dégagée
@@ -370,13 +417,10 @@ enum PlateauCombat {
             guard !blanc(CGPoint(x: sommet.x * 1.25, y: sommet.y * 1.25)) else { continue }
 
             //Part blanche de chaque branche, vers les deux sommets voisins
-            let branches = [sommets[(rang + 3) % 4], sommets[(rang + 1) % 4]].map { voisin in
-                let points = stride(from: 0.03, through: 0.27, by: 0.04).map { f in
-                    CGPoint(x: sommet.x + (voisin.x - sommet.x) * f, y: sommet.y + (voisin.y - sommet.y) * f)
-                }
-                return Double(points.filter(blanc).count) / Double(points.count)
-            }
-            meilleur = max(meilleur, branches.min() ?? 0)
+            let gauche = score(sommet, vers: sommets[(rang + 3) % 4])
+            guard gauche > meilleur else { continue }
+            let droite = score(sommet, vers: sommets[(rang + 1) % 4])
+            meilleur = max(meilleur, min(gauche, droite))
         }
 
         //Arrêt sans chevron net
@@ -439,8 +483,10 @@ enum PlateauCombat {
 
     /// Clair et sans teinte : le beige des cases (bleu bas) et le bleu du mode
     /// tactique (rouge bas) n'en sont pas.
+    static let seuilBlanc = 205
+
     @inline(__always) static func estBlanc(_ p: (r: Int, v: Int, b: Int)) -> Bool {
-        min(p.r, p.v, p.b) >= 205 && max(p.r, p.v, p.b) - min(p.r, p.v, p.b) <= 35
+        min(p.r, p.v, p.b) >= seuilBlanc && max(p.r, p.v, p.b) - min(p.r, p.v, p.b) <= 35
     }
 }
 

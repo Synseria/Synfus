@@ -64,8 +64,11 @@ struct SuiviPivotTests {
     @Test("Déplacé puis sort armé aussitôt : les chevrons du perso déplacent le pivot")
     func chevronsSortArme() {
         var suivi = SuiviPivot()
+        #expect(!suivi.enAttente(Case(3, 4)))
         #expect(suivi.lu(contour: Case(8, 1), chevron: Case(5, 4), pivot: Case(3, 4), sortArme: true) == nil)
+        #expect(suivi.enAttente(Case(3, 4)))
         #expect(suivi.lu(contour: Case(8, 1), chevron: Case(5, 4), pivot: Case(3, 4), sortArme: true) == Case(5, 4))
+        #expect(!suivi.enAttente(Case(5, 4)))
     }
 
     @Test("Les chevrons purs l'emportent sur un contour vu ailleurs")
@@ -84,5 +87,23 @@ struct SuiviPivotTests {
         #expect(suivi.lu(contour: caseVue, chevron: nil, pivot: nil, sortArme: false) == nil)
         #expect(suivi.lu(contour: nil, chevron: caseVue, pivot: nil, sortArme: true) == nil)
         #expect(suivi.lu(contour: nil, chevron: caseVue, pivot: nil, sortArme: true) == caseVue)
+    }
+
+    @Test("Deux images sans joueur suspendent la visée jusqu'au retour confirmé ou au marquage manuel")
+    func perteDuJoueur() {
+        let joueur = Case(3, 4)
+        var suivi = SuiviPivot()
+        _ = suivi.lu(contour: nil, chevron: joueur, pivot: joueur, sortArme: true)
+        _ = suivi.lu(contour: nil, chevron: nil, pivot: joueur, sortArme: true)
+        #expect(!suivi.enAttente(joueur))
+        _ = suivi.lu(contour: nil, chevron: nil, pivot: joueur, sortArme: true)
+        #expect(suivi.enAttente(joueur))
+        _ = suivi.lu(contour: nil, chevron: joueur, pivot: joueur, sortArme: true)
+        #expect(suivi.enAttente(joueur))
+        _ = suivi.lu(contour: nil, chevron: joueur, pivot: joueur, sortArme: true)
+        #expect(!suivi.enAttente(joueur))
+        _ = suivi.lu(contour: nil, chevron: Case(5, 4), pivot: joueur, sortArme: true)
+        suivi.oublier()
+        #expect(!suivi.enAttente(joueur))
     }
 }
