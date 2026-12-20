@@ -3,6 +3,27 @@
 Une section par version, `## X.Y.Z — AAAA-MM-JJ` : la release GitHub de `vX.Y.Z` en reprend le
 contenu (`Tools/notes-de-version.sh`), et `sh build.sh --publish` refuse une version absente d'ici.
 
+## 0.15.0-rc.4 — 2026-12-20
+
+Préversion pour le canal Bêta. La version stable reste inchangée.
+
+### Corrections
+
+L’aide expérimentale recale la grille à la préparation d’un sort et suspend la visée si la position du personnage devient incertaine. La lecture de la vie distingue mieux les PV du personnage des résistances affichées au survol.
+
+### Nouveautés
+
+- En plus de Général et Thème, cinq onglets regroupent les réglages de Synfus. Les options de chaque aide sont aussi accessibles depuis le menu de son panneau.
+- Dans **En jeu → Sur le jeu**, les deux aides expérimentales s’activent séparément. Elles restent désactivées par défaut.
+- Le diagnostic regroupe les fenêtres par personnage et indique le résultat de la détection pour chaque zone de lecture.
+
+### Améliorations
+
+- Un zaap est proposé dès qu’il économise une carte par défaut. Le seuil reste réglable dans **En jeu → Avancé**.
+- La lecture de la position et du combat est activée par défaut dès que macOS autorise l’enregistrement de l’écran. Elle se règle dans **En jeu → Lecture et trajets**.
+- Synfus recherche automatiquement les zones de lecture perdues et actualise chaque jour les indices de chasse.
+- Les aides expérimentales gèrent mieux les lectures incomplètes et le suivi du personnage. Leurs indications restent à vérifier en jeu.
+
 ## 0.15.0-rc.3 — 2026-12-19
 
 Préversion pour le canal Bêta. La version stable reste inchangée.
