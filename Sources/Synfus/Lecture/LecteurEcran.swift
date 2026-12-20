@@ -52,7 +52,10 @@ enum GenreLecture: String, CaseIterable, Sendable {
         }
     }
 
-    @MainActor var zone: ZoneEcran { Preferences.shared[keyPath: reglage] ?? parDefaut }
+    @MainActor var zone: ZoneEcran {
+        let zone = Preferences.shared[keyPath: reglage] ?? parDefaut
+        return self == .vie ? DetectionZones.zoneVie(zone) : zone
+    }
 
     /// Au tour, une capture du même perso au plus toutes les tant de secondes.
     /// Le combat, hors combat, toutes les trois : on n'y entre que par un

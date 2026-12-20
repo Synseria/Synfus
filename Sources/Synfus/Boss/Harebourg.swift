@@ -152,7 +152,7 @@ enum Harebourg {
     static let maxPlancher = 100
 
     /// Une ligne qui n'est qu'un nombre, milliers séparés ou non.
-    private static func nombreSeul(_ ligne: String) -> Int? {
+    static func nombreSeul(_ ligne: String) -> Int? {
         let nette = ligne.trimmingCharacters(in: .whitespaces)
         guard nette.wholeMatch(of: /\d{1,3}(?:[ \u{00A0}\u{202F}.,]\d{3})+|\d+/) != nil else { return nil }
         return entier(Substring(nette))

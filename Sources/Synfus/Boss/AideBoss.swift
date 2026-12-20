@@ -188,6 +188,7 @@ final class AideBoss: ObservableObject {
     func marquerLanceur() {
         guard let (perso, position) = ViseePanel.shared.caseSousLePointeur() else { return NSSound.beep() }
         marquer(position, perso: perso)
+        ViseePanel.shared.marquageManuel()
     }
 
     /// Une autre grille : les cases des pivots ne désignent plus les mêmes.

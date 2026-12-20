@@ -10,7 +10,7 @@ struct PlateauCombatTests {
     /// unique) cernée comme l'active.
     static func plateau(largeur: Int = 900, hauteur: Int = 560, a: Double, centre: CGPoint,
                         active: (Int, Int)? = nil, visee: (Int, Int)? = nil, cible: (Int, Int)? = nil,
-                        chevrons: (case: (Int, Int), coins: Set<Coin>)? = nil) -> ImageRVB {
+                        chevrons: (case: (Int, Int), coins: Set<Coin>)? = nil, sortArme: Bool = false) -> ImageRVB {
         var pixels = [UInt8](repeating: 0, count: largeur * hauteur * 4)
         for py in 0..<hauteur {
             for px in 0..<largeur {
@@ -20,6 +20,7 @@ struct PlateauCombatTests {
                 let dx = abs(fx - Double(cx)), dy = abs(fy - Double(cy))
                 let bord = max(dx, dy)
                 var c: (UInt8, UInt8, UInt8) = (cx + cy) % 2 == 0 ? (238, 214, 170) : (226, 198, 150)
+                if sortArme { c = (54, 65, 138) }
                 if bord > 0.47 { c = (150, 120, 90) }
                 if let visee, (cx, cy) == visee { c = bord > 0.42 ? (250, 250, 250) : (200, 40, 50) }
                 if let active, (cx, cy) == active, bord > 0.40, bord <= 0.47 { c = (252, 252, 250) }
@@ -145,5 +146,32 @@ struct PlateauCombatTests {
         // Une demi-case de côté, ou une autre taille : une autre grille.
         #expect(!g.coincide(avec: GrilleIso(origine: CGPoint(x: (800 + a / 2) / 1600, y: 0.4), demiLargeur: 0.04, rapport: 1.6), contenu: contenu))
         #expect(!g.coincide(avec: GrilleIso(origine: g.origine, demiLargeur: 0.045, rapport: 1.6), contenu: contenu))
+    }
+
+    @Test("La grille du sort corrige celle du décor sans perdre la portée ni attendre le tour suivant")
+    func changementDeGrille() throws {
+        let centre = CGPoint(x: 318, y: 174)
+        let fond = Self.plateau(largeur: 640, hauteur: 400, a: 12, centre: centre)
+        let sort = Self.plateau(largeur: 640, hauteur: 400, a: 30, centre: centre, visee: (-3, 1),
+                                chevrons: ((2, -1), [.droite, .bas]), sortArme: true)
+        let taille = CGSize(width: fond.width, height: fond.height)
+        var portee = PorteeSort()
+        let avant = portee.relever(fond, connue: nil, recaler: true)
+        let ancienne = try #require(avant)
+        #expect(!portee.sortPrepare)
+        let apres = portee.relever(sort, connue: ancienne, recaler: false)
+        let grille = try #require(apres)
+        #expect(!ancienne.coincide(avec: grille, contenu: taille))
+        let pixels = grille.enPixels(image: taille)
+        #expect(coincide(pixels, a: 30, centre: centre))
+        let joueur = try #require(PlateauCombat.caseActive(sort, grille: pixels, chevronsSeuls: true))
+        let position = grille.centre(GrilleIso.Case(joueur.x, joueur.y), contenu: taille)
+        let attendu = GrilleIso.projeter(2, -1, a: 30, centre: centre)
+        #expect(hypot(position.x - attendu.x, position.y - attendu.y) < 4)
+        #expect(portee.sortPrepare)
+        #expect(portee.relever(sort, connue: grille, recaler: false) == grille)
+        #expect(portee.sortPrepare)
+        _ = portee.relever(fond, connue: grille, recaler: false)
+        #expect(!portee.sortPrepare)
     }
 }

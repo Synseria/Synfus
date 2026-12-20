@@ -31,6 +31,8 @@ struct PorteeSort: Equatable, Sendable {
         let taches: [Couleur]
     }
 
+    /// Le fond sans sort permet de remesurer les mêmes cases après recalage.
+    private var fond: ImageRVB?
     private var reference: [GrilleIso.Case: Signature] = [:]
     /// Les cases lues pendant que le sort est préparé ; vide sans sort.
     private(set) var teintes: [GrilleIso.Case: Teinte] = [:]
@@ -51,6 +53,40 @@ struct PorteeSort: Equatable, Sendable {
     static let casesMin = 3
     /// Les deux bleus se séparent par la luminance ; plus proches, une seule teinte.
     static let ecartClairSombre = 15.0
+
+    /// Vérifie la grille au début du tour et dès que le sort colore le plateau.
+    /// Les motifs du décor peuvent donner une autre période avant l'apparition des cases bleues.
+    mutating func relever(_ image: ImageRVB, connue: GrilleIso?, recaler: Bool) -> GrilleIso? {
+        let taille = CGSize(width: image.width, height: image.height)
+        let valide = connue.flatMap { $0.valable(pour: taille) ? $0 : nil }
+        if let fond, fond.width != image.width || fond.height != image.height { self = Self() }
+        if !recaler, let valide {
+            let arme = sortPrepare
+            lire(Self.mesurer(image, grille: valide.enPixels(image: taille)))
+            if !sortPrepare { fond = image }
+            if arme || !sortPrepare { return valide }
+        }
+
+        guard let detectee = PlateauCombat.grille(image)?.enFractions(image: taille) else {
+            if !recaler { return valide }
+            if !sortPrepare { fond = image }
+            return nil
+        }
+        let grille: GrilleIso
+        if let valide, valide.coincide(avec: detectee, contenu: taille) {
+            if !recaler { return valide }
+            grille = valide
+        } else {
+            // Les signatures et le fond doivent désigner les mêmes losanges.
+            grille = detectee
+            reference = [:]
+            teintes = [:]
+            if let fond { lire(Self.mesurer(fond, grille: grille.enPixels(image: taille))) }
+        }
+        lire(Self.mesurer(image, grille: grille.enPixels(image: taille)))
+        if !sortPrepare { fond = image }
+        return grille
+    }
 
     /// Une lecture du plateau. Sans sort, elle devient la référence ; avec,
     /// chaque case est classée, et une case couverte garde ce qu'on en savait.

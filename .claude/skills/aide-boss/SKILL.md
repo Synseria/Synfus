@@ -44,13 +44,15 @@ Synfus lit l'écran et affiche ; viser et lancer restent au joueur (CGU : aucun 
   Le calque ne fait que dessiner : `CalqueSurJeu`
   (commun avec la forgemagie), posé sur le contenu de la fenêtre du perso devant (`FenetreJeu`).
 - **Relevé du plateau** (`PlateauCombat`, `PorteeSort`, purs ; `ViseePanel.relever`, en boucle pendant
-  le tour, 120 ms entre deux relevés ; en Release, conversion de l'image ~20 ms, grille, case active et
-  portée 1 à 2 ms ; la capture elle-même se mesure en jeu, Diagnostic ▸ Visée ▸ Relevés
-  (`DiagnosticVisee` : relevés par seconde, part avec contour vu, capture, calcul, délai du pivot)) : la grille est retrouvée à chaque tour par la périodicité des joints (énergie des
+  le tour). Les relevés visent 120 ms entre deux départs, 60 ms pendant la confirmation d’une
+  case. Ils ne se chevauchent jamais. Diagnostic ▸ Visée ▸ Relevés donne le coût de la capture
+  et du calcul, la fréquence et le délai du pivot. La grille se vérifie en début de tour et
+  quand le sort bleuit le plateau, par la périodicité des joints (énergie des
   bords projetée sur `x + 2y` et `2y − x`, autocorrélation, repli lissé sur la portée de la mesure —
   un joint répond par deux pics ; demi-période vérifiée). Une grille qui coïncide avec celle en place
   (`GrilleIso.coincide` : l'origine retrouvée tombe sur une autre case) la laisse, pivots compris ;
-  une autre la remplace et oublie les pivots ; non retrouvée, pas de pivot cherché. Le pivot : la
+  une autre la remplace et oublie les pivots. Le fond sans sort est alors remesuré sur cette
+  grille pour garder la portée. Sans grille au début du tour, pas de pivot cherché. Le pivot est la
   case dont le losange porte le liseré blanc et creux du perso actif, tracé sort préparé ou non (côtés
   du bas surtout, que le perso masque moins ; intérieur et pourtour non blancs ; cases du plateau
   seulement, `grilleLocale` ; nette avance sur la suivante). **La case visée par un sort porte le
@@ -60,8 +62,9 @@ Synfus lit l'écran et affiche ; viser et lancer restent au joueur (CGU : aucun 
   un coin net, le milieu des côtés vide, `seuilMilieux`) d'abord, le contour en repli ; **sort armé
   (`PorteeSort.sortPrepare`) et `relevesApresSort` relevés après, les chevrons purs seuls** — la case
   visée porte un liseré plein, qui reste le temps du lancer ; le perso déplacé puis sort armé
-  aussitôt est ainsi suivi. Une case vue deux relevés de suite devient le pivot ; vue une seule fois, elle ne change rien (ni déplacement ni oubli : un
-  liseré d'un instant ne fait pas sauter le pivot) ; la case vue s'oublie à chaque tour. **Le
+  aussitôt est ainsi suivi. Une nouvelle case exige deux lectures. Le dessin est suspendu dès
+  qu’une autre case apparaît ou que deux relevés perdent le joueur. Une seule image masquée
+  est tolérée. Le raccourci de marquage manuel lève la suspension. **Le
   marquage du perso actif est fait de chevrons blancs aux quatre coins** (le premier tiers de chaque
   côté, le milieu vide) et le perso debout et son familier en cachent souvent trois : un seul coin
   net suffit (`chevron` : ses deux branches blanches à `seuilChevron`, à 2 px près en hauteur, pointe
@@ -95,8 +98,8 @@ Synfus lit l'écran et affiche ; viser et lancer restent au joueur (CGU : aucun 
   rapport de la fenêtre, pivot, confusion connue, **sort préparé**, pointeur sur le jeu (pas sur une
   fenêtre de Synfus), **case visée foncée ou couverte** (`visable` ; le bleu clair n'a pas de ligne de vue).
 - Coûts : veille à 2 Hz réglage allumé contre le Comte (cadre de la fenêtre par le serveur de
-  fenêtres, `CrossSpaceTitles.cadreAffiche` — un client gelé ne bloque rien) ; relevé du plateau à
-  2 Hz pendant son tour ; pointeur à 30 Hz seulement calque possible, sur la portée gardée.
+  fenêtres, `CrossSpaceTitles.cadreAffiche` — un client gelé ne bloque rien). Le pointeur est suivi à 30 Hz
+  seulement quand le calque peut s’afficher, sur la portée gardée.
 - Dessin en Nuit (`CalqueVisee`) : arrivée `succes` pleine et « Tombe ici » — `danger` et « Tombe
   hors zone » hors de la zone —, voisine `avertissement` en pointillés, case visée d'un filet,
   pivot cerclé, chaque trait sur un halo.

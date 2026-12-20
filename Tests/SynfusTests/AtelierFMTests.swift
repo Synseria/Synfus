@@ -131,19 +131,20 @@ struct AtelierFMTests {
         #expect(suivi.comptes.isEmpty)
         let sn = deuxFois(atelier([.init(effet: 174, valeur: 49, max: 200), .init(effet: 158, valeur: 251, max: 200)]))
         #expect(sn?.issue == .succesNeutre)
-        deuxFois(atelier([.init(effet: 174, valeur: 59, max: 200), .init(effet: 158, valeur: 251, max: 200)]))
+        let critique = deuxFois(atelier([.init(effet: 174, valeur: 59, max: 200), .init(effet: 158, valeur: 251, max: 200)]))
+        #expect(critique?.issue == .succesCritique)
         #expect(suivi.comptes == [.succesNeutre: 1, .succesCritique: 1])
         // Rien de changé : pas de fusion.
-        deuxFois(atelier([.init(effet: 174, valeur: 59, max: 200), .init(effet: 158, valeur: 251, max: 200)]))
+        #expect(deuxFois(atelier([.init(effet: 174, valeur: 59, max: 200), .init(effet: 158, valeur: 251, max: 200)])) == nil)
         #expect(suivi.comptes.values.reduce(0, +) == 2)
         // Deux runes entre deux lectures (+40 Initiative) : pas une fusion qu'on sache lire.
-        deuxFois(atelier([.init(effet: 174, valeur: 99, max: 200), .init(effet: 158, valeur: 251, max: 200)]))
+        #expect(deuxFois(atelier([.init(effet: 174, valeur: 99, max: 200), .init(effet: 158, valeur: 251, max: 200)])) == nil)
         #expect(suivi.comptes.values.reduce(0, +) == 2)
         // Le max mal lu d'une ligne reste connu : pas une exo.
-        deuxFois(atelier([.init(effet: 174, valeur: 59, max: nil, exo: true), .init(effet: 158, valeur: 251, max: 200)]))
+        _ = deuxFois(atelier([.init(effet: 174, valeur: 59, max: nil, exo: true), .init(effet: 158, valeur: 251, max: 200)]))
         #expect(suivi.atelier?.objet.ligne(174) == .init(effet: 174, valeur: 59, max: 200))
         // Un autre objet : un jet max différent.
-        deuxFois(atelier([.init(effet: 174, valeur: 400, max: 500)]))
+        #expect(deuxFois(atelier([.init(effet: 174, valeur: 400, max: 500)])) == nil)
         #expect(suivi.comptes.isEmpty && suivi.derniere == nil)
     }
 

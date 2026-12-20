@@ -94,7 +94,7 @@ private struct ChampNombreNS: NSViewRepresentable {
         return zone
     }
 
-    func updateNSView(_ nsView: NSView, context: Context) {
+    func updateNSView(_: NSView, context: Context) {
         context.coordinator.parent = self
         context.coordinator.bornerPar(bornes, pas: pas)
         context.coordinator.synchroniser(valeur)
@@ -103,6 +103,7 @@ private struct ChampNombreNS: NSViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     /// Relie le champ, le stepper et la roulette au binding.
+    @MainActor
     final class Coordinator: NSObject, NSTextFieldDelegate {
         var parent: ChampNombreNS!
         weak var champ: NSTextField?

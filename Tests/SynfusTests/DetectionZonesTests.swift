@@ -90,4 +90,24 @@ struct DetectionZonesTests {
         #expect(Harebourg.perso("[14:041 Syl-Ami : Confusion 90° horaire", parmi: ["Syl-Ami"]) == "Syl-Ami")
         #expect(Harebourg.heure("Bienvenue dans DOFUS !") == nil)
     }
+
+    @Test("Les PV superposés du joueur priment sur les résistances de la fiche survolée")
+    func coeurEnPoints() throws {
+        let haut = Self.vu(0.415, 0.890, 0.030, 0.020, "4162")
+        let bas = Self.vu(0.416, 0.914, 0.028, 0.014, "4162")
+        let resistance = Self.vu(0.591, 0.972, 0.025, 0.012, "10%")
+        let zone = try #require(DetectionZones.vie([resistance, bas, haut]))
+        #expect(Self.contient(zone, haut) && Self.contient(zone, bas))
+        #expect(!Self.contient(zone, resistance))
+        #expect(DetectionZones.vie([resistance]) == nil)
+        #expect(DetectionZones.vie([Self.vu(0.59, 0.94, 0.03, 0.01, "10%")]) == nil)
+    }
+
+    @Test("Une résistance calibrée au ras du bas revient au cœur, un tracé personnalisé reste en place")
+    func calibrageVie() {
+        let erronee = ZoneEcran(x: 0.578, y: 0.9424, largeur: 0.0512, hauteur: 0.0576)
+        #expect(DetectionZones.zoneVie(erronee) == .vieParDefaut)
+        let trace = ZoneEcran(x: 0.57, y: 0.90, largeur: 0.06, hauteur: 0.08)
+        #expect(DetectionZones.zoneVie(trace) == trace)
+    }
 }

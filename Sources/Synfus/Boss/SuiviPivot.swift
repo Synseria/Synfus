@@ -9,9 +9,15 @@
  * reflet ne déplace ni n'efface le pivot). Pur.
  */
 struct SuiviPivot: Equatable, Sendable {
+    /// Une nouvelle position attend sa seconde lecture. Ne pas tracer depuis l'ancienne.
+    func enAttente(_ pivot: GrilleIso.Case?) -> Bool {
+        perdue || (vue != nil && vue != pivot)
+    }
+
     /** Dernière case vue cernée, confirmée ou non **/
     private(set) var vue: GrilleIso.Case?
     private var manque = false
+    private var perdue = false
     private var chevronsVus = false
     /** Relevés encore aux chevrons seuls depuis que le sort a été désarmé **/
     private var attente = 0
@@ -35,7 +41,10 @@ struct SuiviPivot: Equatable, Sendable {
         //Chevrons purs d'abord, la marque du jeu ; le contour en repli hors sort. Rien de net : le pivot reste
         guard let contour = prudent ? chevron : chevron ?? contour else {
             //Une image masquée est tolérée, deux interrompent la confirmation.
-            if manque { vue = nil }
+            if manque, vue != nil {
+                vue = nil
+                perdue = true
+            }
             manque = true
             return nil
         }
@@ -43,6 +52,7 @@ struct SuiviPivot: Equatable, Sendable {
         //Un liseré seul ne confirme jamais un chevron pendant le lancer.
         let confirmee = vue == contour && (!prudent || chevronsVus)
         manque = false
+        if confirmee { perdue = false }
         chevronsVus = chevron != nil
         vue = contour
 

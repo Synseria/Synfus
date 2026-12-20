@@ -223,8 +223,7 @@ final class ChasseModele: ObservableObject {
                 let lues = EtapeChasse.ciblesLues(dans: lu.lignes, parmi: indices)
                 let etape = EtapeChasse.etapeLue(dans: lu.lignes, cadres: lu.cadres,
                                                  image: image, parmi: indices)
-                Self.journaliserScan(lignes: lu.lignes, cadres: lu.cadres, image: image, capture: lu.image,
-                                    indices: indices, etape: etape)
+                Self.journaliserScan(lignes: lu.lignes, cadres: lu.cadres, image: image, capture: lu.image, etape: etape)
                 return (lues, etape)
             }.value
             self.lues = lues
@@ -251,7 +250,7 @@ final class ChasseModele: ObservableObject {
     /// détection sur de vraies captures en résolution native.
     private nonisolated static func journaliserScan(lignes: [String], cadres: [CGRect], image: LumaBitmap?,
                                         capture: CGImage? = nil,
-                                        indices: [Indice], etape: (direction: Direction?, cible: EtapeChasse.Cible?, rang: Int?)) {
+                                        etape: (direction: Direction?, cible: EtapeChasse.Cible?, rang: Int?)) {
         let analyse = EtapeChasse.analyser(dans: lignes, cadres: cadres, image: image)
         var texte = "=== \(Date()) | étape: dir=\(etape.direction.map { "\($0)" } ?? "-") cible=\(etape.cible.map { "\($0)" } ?? "-") rang=\(etape.rang.map { "\($0)" } ?? "-")\n"
         for (i, a) in analyse.enumerated() {
@@ -276,7 +275,7 @@ final class ChasseModele: ObservableObject {
             .appendingPathComponent("Logs/Synfus", isDirectory: true) else { return }
         try? FileManager.default.createDirectory(at: dossier, withIntermediateDirectories: true)
         let url = dossier.appendingPathComponent("chasse.log")
-        var ancien = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+        let ancien = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
         let blocs = ancien.components(separatedBy: "=== ").filter { !$0.isEmpty }.map { "=== " + $0 }
         var tous = blocs + [texte]
         while tous.count > 50 { tous.removeFirst() }

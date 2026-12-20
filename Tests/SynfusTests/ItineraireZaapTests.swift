@@ -93,12 +93,12 @@ struct ItineraireZaapTests {
     }
 
     @Test("La liste intégrée : aucun zaap en double, ceux d'une autre carte du monde inactifs (Incarnam, la Canopée)")
-    func table() {
+    func table() throws {
         let cles = CarteDuJeu.integree.zaaps.map(\.cle)
         #expect(Set(cles).count == cles.count)
         #expect(CarteDuJeu.integree.zaaps.count == 45)
-        let incarnam = try? #require(CarteDuJeu.integree.zaaps.first { $0.monde == 2 && $0.x == 3 && $0.y == 0 })
-        #expect(incarnam.map { CatalogueZaaps.estActif($0, choix: [:]) } == false)
+        let incarnam = try #require(CarteDuJeu.integree.zaaps.first { $0.monde == 2 && $0.x == 3 && $0.y == 0 })
+        #expect(!CatalogueZaaps.estActif(incarnam, choix: [:]))
         #expect(!zaaps.contains { $0.monde == 2 })
         // La Canopée, couche au-dessus de la jungle d'Otomaï : le jeu refuse son `/zaap -54,16`.
         #expect(!zaaps.contains { $0.monde != Zaap.mondeDesDouze })

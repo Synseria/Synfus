@@ -40,8 +40,9 @@ final class ViseePanel: ObservableObject {
 
     /** Boucle des relevés du plateau, tant que c'est le tour du perso devant contre le Comte **/
     private var releves: Task<Void, Never>?
-    /** Pause entre deux relevés : une capture et deux millisecondes de calcul, le pivot suit le perso **/
-    private static let pauseReleve: Duration = .milliseconds(120)
+    /// Cadence de lecture, capture et analyse comprises. Une seule lecture à la fois.
+    private static let intervalleReleve: Duration = .milliseconds(120)
+    private static let intervalleConfirmation: Duration = .milliseconds(60)
     /// La grille du plateau, retrouvée sur l'écran : jamais réglée à la main.
     private var grille: GrilleIso?
     /// Le tour pour lequel la grille a été retrouvée : chaque tour la recale (la carte change d'un combat à l'autre).
@@ -153,7 +154,8 @@ final class ViseePanel: ObservableObject {
         let taille = cible.contenu.size
         e.contenu = taille
         e.grille = grille.flatMap { $0.valable(pour: taille) ? $0 : nil }
-        e.lanceur = aide.visee.lanceur(cible.perso)
+        let pivot = aide.visee.lanceur(cible.perso)
+        e.lanceur = persoPivot == cible.perso && pivotVu.enAttente(pivot) ? nil : pivot
         e.confusion = aide.suivi.estimation(cible.perso) != nil
         e.sortPrepare = persoPortee == cible.perso && portee.sortPrepare
             && tourCale?.perso == cible.perso && tourCale?.tour == aide.tours.tour(cible.perso)
@@ -163,6 +165,12 @@ final class ViseePanel: ObservableObject {
             e.survoleeVisable = ViseeHarebourg.visable(portee.teinte(grille.caseSous(fraction: fraction, contenu: taille)))
         }
         return e
+    }
+
+    /// Un marquage au clavier lève le doute sur la position sans attendre les chevrons.
+    func marquageManuel() {
+        pivotVu.oublier()
+        suivre()
     }
 
     /// Le perso au premier plan et la case sous le pointeur, sur la grille
@@ -180,14 +188,14 @@ final class ViseePanel: ObservableObject {
 
     /// Ce qu'une capture donne, lu hors du fil principal.
     struct Lecture: Sendable {
-        /// La grille retrouvée, si elle était recherchée.
+        /// La grille utilisée pour ce relevé.
         var trouvee: GrilleIso?
         /// Le centre de la case cernée de blanc, en fractions du contenu.
         var pivot: CGPoint?
         /// Le centre de la case marquée de chevrons purs, sans liseré plein : sûre sort armé.
         var chevron: CGPoint?
-        /// Les cases mesurées, sur la grille employée (`trouvee` ou la connue).
-        var signatures: [GrilleIso.Case: PorteeSort.Signature] = [:]
+        /// La portée mesurée sur la même grille que les chevrons.
+        var portee: PorteeSort
     }
 
     /**
@@ -204,8 +212,13 @@ final class ViseePanel: ObservableObject {
         releves = Task { [weak self] in
             //Relevé du perso devant, puis pause
             while !Task.isCancelled, let self, let perso = self.persoReleve() {
+                let debut = ContinuousClock.now
                 await self.relever(perso)
-                try? await Task.sleep(for: Self.pauseReleve)
+                let pivot = AideBoss.shared.visee.lanceur(perso)
+                let confirmer = self.pivotVu.vue != nil && self.pivotVu.enAttente(pivot)
+                let intervalle = confirmer ? Self.intervalleConfirmation : Self.intervalleReleve
+                let prochain = max(debut + intervalle, ContinuousClock.now + .milliseconds(16))
+                try? await Task.sleep(until: prochain, clock: .continuous)
             }
 
             //Fin de la boucle, sauf si une autre l'a remplacée
@@ -229,9 +242,8 @@ final class ViseePanel: ObservableObject {
     /**
      * Relevé du plateau - Grille, portée du sort préparé et case du perso
      *
-     * La grille est retrouvée au premier relevé du tour (la carte change d'un
-     * combat à l'autre), la portée lue à chaque relevé ; la case cernée de
-     * blanc par le jeu suit le perso (`SuiviPivot`), hors des cases que le
+     * La grille est vérifiée au début du tour et à l'apparition de la portée.
+     * La case cernée de blanc par le jeu suit le perso (`SuiviPivot`), hors des cases que le
      * pointeur a survolées depuis le relevé précédent : la case visée par un
      * sort porte le même liseré. Le raccourci « Marquer ma case » reste le recours.
      */
@@ -240,6 +252,7 @@ final class ViseePanel: ObservableObject {
         let tour = AideBoss.shared.tours.tour(perso)
         let recaler = tourCale.map { $0.perso != perso || $0.tour != tour } ?? true
         let connue = grille
+        let precedente = persoPortee == perso ? portee : PorteeSort()
 
         //Pointeur avant la capture, depuis le relevé précédent
         let avant = cible?.pointeur()
@@ -253,7 +266,7 @@ final class ViseePanel: ObservableObject {
         pointeurPrecedent = apres
         let trajet = [precedent, avant, apres].compactMap(\.self)
         let lu = await Task.detached(priority: .userInitiated) {
-            Self.lirePlateau(capture, recaler: recaler, connue: connue, pointeur: trajet)
+            Self.lirePlateau(capture, recaler: recaler, connue: connue, pointeur: trajet, portee: precedente)
         }.value
         guard !Task.isCancelled, LecteurEcran.shared.persoAuPremierPlan == perso,
               AideBoss.shared.tours.tour(perso) == tour, cible?.perso == perso,
@@ -262,37 +275,24 @@ final class ViseePanel: ObservableObject {
         DiagnosticVisee.shared.releve(perso: perso, tour: tour, capture: capturee.timeIntervalSince(debut),
                                       calcul: Date().timeIntervalSince(capturee), contour: lu.pivot != nil)
 
-        //Nouveau tour : la case vue au tour d'avant ne confirme plus rien
-        if recaler { pivotVu.oublier() }
-
-        //Grille retrouvée : gardée si elle coïncide avec celle en place, pivots compris
-        if let trouvee = lu.trouvee {
-            tourCale = (perso, tour)
-            if connue.map({ !$0.coincide(avec: trouvee, contenu: taille) }) ?? true {
-                grille = trouvee
-                portee = PorteeSort()
-                AideBoss.shared.oublierPivots()
-            }
-        } else if recaler {
+        portee = lu.portee
+        persoPortee = perso
+        guard let trouvee = lu.trouvee, let cible, cible.perso == perso, trouvee.valable(pour: cible.contenu.size) else {
+            tourCale = nil
             suivre()
             return
         }
-
-        //Arrêt sans grille valable pour la fenêtre du perso
-        guard let grille, let cible, cible.perso == perso, grille.valable(pour: cible.contenu.size) else { return }
-
-        //Portée lue chez ce perso
-        if persoPortee != perso {
-            portee = PorteeSort()
-            persoPortee = perso
+        tourCale = (perso, tour)
+        if trouvee != connue {
+            grille = trouvee
+            AideBoss.shared.oublierPivots()
         }
-        portee.lire(lu.signatures)
-
         //Case cernée, suivie pour ce perso
-        if persoPivot != perso {
+        if recaler || trouvee != connue || persoPivot != perso {
             pivotVu.oublier()
             persoPivot = perso
         }
+        let grille = trouvee
         let contour = lu.pivot.map { grille.caseSous(fraction: $0, contenu: cible.contenu.size) }
         let chevron = lu.chevron.map { grille.caseSous(fraction: $0, contenu: cible.contenu.size) }
         let avantPivot = AideBoss.shared.visee.lanceur(perso)
@@ -312,33 +312,25 @@ final class ViseePanel: ObservableObject {
         suivre()
     }
 
-    /// Hors du fil principal : la grille retrouvée (si `recaler`), puis sur la
-    /// grille employée — la connue si la retrouvée coïncide, celle des cases
-    /// gardées — les cases mesurées et le centre de la case active, hors des
-    /// cases du trajet du `pointeur` (fractions du contenu).
-    nonisolated static func lirePlateau(_ capture: CGImage, recaler: Bool, connue: GrilleIso?, pointeur: [CGPoint]) -> Lecture {
-        guard let image = ImageRVB(cgImage: capture) else { return Lecture() }
+    /// Recalage et mesures hors du fil principal. Le pointeur est en fractions du contenu.
+    nonisolated static func lirePlateau(_ capture: CGImage, recaler: Bool, connue: GrilleIso?, pointeur: [CGPoint],
+                                        portee: PorteeSort = PorteeSort()) -> Lecture {
+        var lu = Lecture(portee: portee)
+        guard let image = ImageRVB(cgImage: capture) else { return lu }
         let w = CGFloat(image.width), h = CGFloat(image.height)
-        var lu = Lecture()
-        lu.trouvee = recaler ? PlateauCombat.grille(image)?.enFractions(image: CGSize(width: w, height: h)) : nil
-        if recaler, lu.trouvee == nil { return lu }
-        let grille: GrilleIso
-        if let trouvee = lu.trouvee, let connue, connue.coincide(avec: trouvee, contenu: CGSize(width: w, height: h)) {
-            grille = connue
-        } else if let choisie = lu.trouvee ?? connue {
-            grille = choisie
-        } else {
-            return lu
-        }
+        lu.trouvee = lu.portee.relever(image, connue: connue, recaler: recaler)
+        guard let grille = lu.trouvee else { return lu }
         let enPixels = grille.enPixels(image: CGSize(width: w, height: h))
-        lu.signatures = PorteeSort.mesurer(image, grille: enPixels)
         let trajet = pointeur.map { CGPoint(x: $0.x * w, y: $0.y * h) }
         func centre(_ position: (x: Int, y: Int)) -> CGPoint {
             let p = GrilleIso.projeter(position.x, position.y, a: CGFloat(enPixels.a), centre: enPixels.centre)
             return CGPoint(x: p.x / w, y: p.y / h)
         }
-        lu.pivot = PlateauCombat.caseActive(image, grille: enPixels, pointeur: trajet).map(centre)
         lu.chevron = PlateauCombat.caseActive(image, grille: enPixels, pointeur: trajet, chevronsSeuls: true).map(centre)
+        lu.pivot = lu.chevron
+        if lu.chevron == nil, !lu.portee.sortPrepare {
+            lu.pivot = PlateauCombat.caseActive(image, grille: enPixels, pointeur: trajet).map(centre)
+        }
         return lu
     }
 
