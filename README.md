@@ -222,9 +222,11 @@ sh test.sh                   # suite de tests (sh test.sh Rotation : filtrée)
   sans toucher aux réglages de la machine.
 - **Captures de cette page** : `SYNFUS_CAPTURES=$PWD/docs/screenshots sh test.sh CapturesTests` —
   les vues rendues hors écran sur des données d'exemple, sans aucun visuel du jeu.
-- **Signature** (`signature.sh`) : Developer ID, sinon Apple Development, sinon le certificat local
-  « Synfus Dev » (`Tools/make-signing-identity.sh`), sinon ad hoc — l'identité stable garde
-  l'autorisation Accessibilité d'un build à l'autre.
+- **Signature** (`signature.sh`) : Developer ID, sinon Apple Development, sinon ad hoc — l'identité
+  stable garde l'autorisation Accessibilité d'un build à l'autre. Les versions distribuées sont
+  signées ad hoc. Si tu avais créé le certificat local « Synfus Dev » (ancien
+  `Tools/make-signing-identity.sh`), retire-le du trousseau de session avec sa clé privée : il était
+  approuvé pour la signature de code et `codesign` y accédait sans demander.
 - **Icône** dessinée par le code (`Sources/Synfus/Marque/SynfusMark.swift`) ;
   `Tools/generate-app-icons.sh` régénère `Resources/Synfus.{icns,png}`.
 - **Traductions** : un fichier JSON par langue dans `Resources/Localisation/`, à corriger ou

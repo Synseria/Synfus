@@ -11,8 +11,7 @@
 #   1. Developer ID Application   (distribution, notarisable)
 #   2. Apple Development de l'équipe personnelle 339WUY8TXY (compte gratuit :
 #      pas de notarisation), puis tout autre Apple Development
-#   3. « Synfus Dev », le certificat local (Tools/make-signing-identity.sh)
-#   4. ad hoc — c'est le cas de la CI, qui n'a aucun certificat, et de
+#   3. ad hoc — c'est le cas de la CI, qui n'a aucun certificat, et de
 #      toute release publiée (DISTRIBUTION=1) : le certificat de ce Mac ne
 #      voyage pas avec l'app, il n'y ajouterait que le nom de son titulaire.
 #
@@ -32,7 +31,6 @@ if [ -z "$IDENTITE_SIGNATURE" ]; then
     done < <(printf '%s\n' "$_identites" | grep '^Apple Development: ' || true)
 fi
 [ -n "$IDENTITE_SIGNATURE" ] || IDENTITE_SIGNATURE="$(printf '%s\n' "$_identites" | grep '^Apple Development: ' | head -1 || true)"
-[ -n "$IDENTITE_SIGNATURE" ] || IDENTITE_SIGNATURE="$(printf '%s\n' "$_identites" | grep -x 'Synfus Dev' | head -1 || true)"
 unset _identites _nom
 unset -f _equipe
 [ "${DISTRIBUTION:-0}" = "1" ] && IDENTITE_SIGNATURE=""
@@ -43,7 +41,6 @@ elif [ "${DISTRIBUTION:-0}" = "1" ]; then
     echo "[signature] build à distribuer : signature ad hoc"
 else
     echo "[signature] ⚠️  aucune identité : signature ad hoc — l'Accessibilité sera à réautoriser après chaque build."
-    echo "[signature]    ./Tools/make-signing-identity.sh crée un certificat local une fois pour toutes."
 fi
 
 # signer <chemin> <identifiant> [--deep]
