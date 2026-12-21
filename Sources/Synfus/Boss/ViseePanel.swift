@@ -86,6 +86,16 @@ final class ViseePanel: ObservableObject {
         montrer(nil, cible: nil)
     }
 
+    /**
+     * Recalage forcé de la grille - Le prochain relevé la retrouve et cherche de nouveau la case
+     * du perso, comme en début de tour
+     */
+    func recaler() {
+        //Grille à retrouver, puis relevé sans attendre la veille
+        tourCale = nil
+        revoir()
+    }
+
     /// Avec les panneaux du jeu (`PanneauxJeu.revoir`) : au changement d'app.
     func revoirVisibilite(force _: Bool) { revoir() }
 

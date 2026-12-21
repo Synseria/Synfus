@@ -396,6 +396,19 @@ final class LecteurEcran: ObservableObject {
         pomper()
     }
 
+    /**
+     * Relecture immédiate du perso devant - Ses genres actifs et ceux du boss suivi, sans attendre
+     * leur échéance (bouton « Relire l'écran » du panneau des boss)
+     */
+    func relireDevant() {
+        //Arrêt si la lecture est coupée ou sans perso devant connu
+        guard timer != nil, let client = WindowManager.shared.clients.first(where: { $0.name == persoDevant }) else { return }
+
+        //Demandes de tous les genres du perso, puis lecture
+        for genre in genresActifs + (bossMontre ? genresBoss : []) { demander(client, genre) }
+        pomper()
+    }
+
     private func cle(_ genre: GenreLecture, _ nom: String) -> String { "\(genre.rawValue)|\(nom)" }
 
     private func demander(_ client: DofusClient, _ genre: GenreLecture) {

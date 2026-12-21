@@ -12,7 +12,6 @@ struct BossVue: View {
     static let largeurs: ClosedRange<CGFloat> = largeur...520
 
     @ObservedObject private var aide = AideBoss.shared
-    @ObservedObject private var lecteur = LecteurEcran.shared
     @ObservedObject private var previews = WindowPreviewService.shared
     @ObservedObject private var prefs = Preferences.shared
     @Environment(\.largeurPanneau) private var largeurPanneau
@@ -61,25 +60,24 @@ struct BossVue: View {
 
     private var entete: some View {
         EnTetePanneau(icone: BoutonBarre.boss.symbole, teinte: Color.jeton(\.accentTexte), menu: Self.menu) {
-            // Une seule ligne, même long : le nom du boss ne passe pas à la ligne
-            // (le perso suivi à côté a la sienne).
-            Text(Self.nom(prefs.bossChoisi, donjons: donjons.donjons, garde: prefs.nomsBossChoisi))
+            // Deux lignes au plus, comme le titre des quêtes : un nom long passe à la ligne.
+            let nom = Self.nom(prefs.bossChoisi, donjons: donjons.donjons, garde: prefs.nomsBossChoisi)
+            Text(nom)
                 .font(Jetons.typoTitreCarte.font)
-                .lineLimit(1)
-                .truncationMode(.tail)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+                .help(nom)
                 .padding(.leading, Jetons.espace1)
             if donjons.enCours, prefs.bossChoisi.special == nil, prefs.nomsBossChoisi == nil {
                 ProgressView().controlSize(.mini).padding(.leading, Jetons.espace1)
             }
             Image(systemName: "chevron.down").font(Jetons.typoMicro.font).foregroundStyle(Color.jeton(\.encre2))
                 .padding(.leading, Jetons.espace1)
-            // Un boss sans mécanique ne fait rien lire : pas de perso suivi à nommer.
-            if prefs.bossChoisi.special != nil, let perso = lecteur.persoDevant {
-                Text(perso).font(Jetons.typoMeta.font).foregroundStyle(Color.jeton(\.encre2))
-                    .lineLimit(1)
-                    .padding(.horizontal, Jetons.espace1)
-            }
         } boutons: {
+            // Un boss à mécanique fait lire l'écran : la relecture se demande ici.
+            if prefs.bossChoisi.special != nil {
+                BoutonEnTete(icone: "arrow.clockwise", aide: L("boss.relire")) { AideBoss.shared.relireEcran() }
+            }
             if let nom = aide.donjon?.nomFrancais {
                 BoutonEnTete(icone: "book", aide: L("boss.guide")) { Task { await DofusPourLesNoobs.ouvrir(nom) } }
             }
