@@ -63,7 +63,8 @@ Synfus lit l'écran et affiche ; viser et lancer restent au joueur (CGU : aucun 
   un coin net, le milieu des côtés vide, `seuilMilieux`) d'abord, le contour en repli ; **sort armé
   (`PorteeSort.sortPrepare`) et `relevesApresSort` relevés après, les chevrons purs seuls** — la case
   visée porte un liseré plein, qui reste le temps du lancer ; le perso déplacé puis sort armé
-  aussitôt est ainsi suivi. Une nouvelle case exige deux lectures. Le dessin est suspendu dès
+  aussitôt est ainsi suivi. Le premier pivot exige deux lectures, un déplacement trois
+  (`lecturesPourDeplacer` : deux lectures à 60 ms prenaient la case voisine, le cercle sautait). Le dessin est suspendu dès
   qu’une autre case apparaît ou que `manquesAvantPerte` (3) relevés de suite perdent le joueur ;
   ses chevrons revus sur le pivot le retrouvent sans seconde lecture (un perso immobile dont la
   marque clignote garde son cercle ; un liseré seul ne suffit pas). Le raccourci de marquage manuel lève la suspension. **Le

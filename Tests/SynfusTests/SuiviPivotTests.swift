@@ -14,12 +14,24 @@ struct SuiviPivotTests {
         #expect(suivi.lu(contour: Case(3, 4), chevron: nil, pivot: Case(3, 4), sortArme: false) == nil)
     }
 
-    @Test("Le perso bouge : le pivot reste jusqu'à ce que la nouvelle case se confirme")
+    @Test("Le perso bouge : le pivot reste jusqu'à trois lectures de la nouvelle case")
     func deplacement() {
         var suivi = SuiviPivot()
         #expect(suivi.lu(contour: Case(3, 4), chevron: nil, pivot: Case(3, 4), sortArme: false) == nil)
         #expect(suivi.lu(contour: Case(5, 4), chevron: nil, pivot: Case(3, 4), sortArme: false) == nil)
+        #expect(suivi.lu(contour: Case(5, 4), chevron: nil, pivot: Case(3, 4), sortArme: false) == nil)
         #expect(suivi.lu(contour: Case(5, 4), chevron: nil, pivot: Case(3, 4), sortArme: false) == Case(5, 4))
+    }
+
+    @Test("La case voisine lue deux fois puis le perso revu : le pivot ne saute pas")
+    func voisineFugace() {
+        var suivi = SuiviPivot()
+        let joueur = Case(20, 19)
+        _ = suivi.lu(contour: nil, chevron: joueur, pivot: joueur, sortArme: true)
+        #expect(suivi.lu(contour: nil, chevron: Case(20, 18), pivot: joueur, sortArme: true) == nil)
+        #expect(suivi.lu(contour: nil, chevron: Case(20, 18), pivot: joueur, sortArme: true) == nil)
+        #expect(suivi.lu(contour: nil, chevron: joueur, pivot: joueur, sortArme: true) == nil)
+        #expect(!suivi.enAttente(joueur))
     }
 
     @Test("Un liseré vu une seule fois ailleurs ne déplace pas le pivot")
@@ -36,6 +48,7 @@ struct SuiviPivotTests {
         var suivi = SuiviPivot()
         #expect(suivi.lu(contour: Case(5, 4), chevron: nil, pivot: Case(3, 4), sortArme: false) == nil)
         #expect(suivi.lu(contour: nil, chevron: nil, pivot: Case(3, 4), sortArme: false) == nil)
+        #expect(suivi.lu(contour: Case(5, 4), chevron: nil, pivot: Case(3, 4), sortArme: false) == nil)
         #expect(suivi.lu(contour: Case(5, 4), chevron: nil, pivot: Case(3, 4), sortArme: false) == Case(5, 4))
     }
 
@@ -58,6 +71,7 @@ struct SuiviPivotTests {
         }
         // Puis le contour reprend.
         #expect(suivi.lu(contour: Case(5, 4), chevron: nil, pivot: Case(3, 4), sortArme: false) == nil)
+        #expect(suivi.lu(contour: Case(5, 4), chevron: nil, pivot: Case(3, 4), sortArme: false) == nil)
         #expect(suivi.lu(contour: Case(5, 4), chevron: nil, pivot: Case(3, 4), sortArme: false) == Case(5, 4))
     }
 
@@ -67,6 +81,7 @@ struct SuiviPivotTests {
         #expect(!suivi.enAttente(Case(3, 4)))
         #expect(suivi.lu(contour: Case(8, 1), chevron: Case(5, 4), pivot: Case(3, 4), sortArme: true) == nil)
         #expect(suivi.enAttente(Case(3, 4)))
+        #expect(suivi.lu(contour: Case(8, 1), chevron: Case(5, 4), pivot: Case(3, 4), sortArme: true) == nil)
         #expect(suivi.lu(contour: Case(8, 1), chevron: Case(5, 4), pivot: Case(3, 4), sortArme: true) == Case(5, 4))
         #expect(!suivi.enAttente(Case(5, 4)))
     }
@@ -74,6 +89,7 @@ struct SuiviPivotTests {
     @Test("Les chevrons purs l'emportent sur un contour vu ailleurs")
     func chevronsDAbord() {
         var suivi = SuiviPivot()
+        #expect(suivi.lu(contour: Case(8, 1), chevron: Case(5, 4), pivot: Case(3, 4), sortArme: false) == nil)
         #expect(suivi.lu(contour: Case(8, 1), chevron: Case(5, 4), pivot: Case(3, 4), sortArme: false) == nil)
         #expect(suivi.lu(contour: Case(8, 1), chevron: Case(5, 4), pivot: Case(3, 4), sortArme: false) == Case(5, 4))
     }

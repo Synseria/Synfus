@@ -5,8 +5,10 @@
  * d'un liseré plein la case visée par un sort préparé : tant qu'un sort est
  * armé, et quelques relevés après (le liseré de la cible reste le temps du
  * lancer), seuls les chevrons purs comptent. Une case vue deux relevés de
- * suite devient le pivot ; une case vue une seule fois ne change rien (un
- * reflet ne déplace ni n'efface le pivot). Le perso n'est perdu qu'après
+ * suite devient le premier pivot, trois pour le déplacer (deux lectures à
+ * 60 ms d'écart prenaient la case voisine, et le cercle sautait puis
+ * revenait) ; une case vue une seule fois ne change rien (un reflet ne
+ * déplace ni n'efface le pivot). Le perso n'est perdu qu'après
  * `manquesAvantPerte` relevés sans marque, et ses chevrons revus sur le pivot
  * le retrouvent aussitôt : un perso immobile dont la marque clignote garde
  * son cercle. Pur.
@@ -19,6 +21,8 @@ struct SuiviPivot: Equatable, Sendable {
 
     /** Dernière case vue cernée, confirmée ou non **/
     private(set) var vue: GrilleIso.Case?
+    /** Relevés de suite sur la case `vue` **/
+    private var lectures = 0
     /** Relevés de suite sans marque nette **/
     private var manques = 0
     private var perdue = false
@@ -30,6 +34,9 @@ struct SuiviPivot: Equatable, Sendable {
     static let relevesApresSort = 3
     /** Relevés de suite sans marque (120 ms chacun) avant de tenir le perso pour perdu **/
     static let manquesAvantPerte = 3
+    /** Relevés de suite sur une même case pour poser le premier pivot, puis pour le déplacer **/
+    static let lecturesPourPoser = 2
+    static let lecturesPourDeplacer = 3
 
     /**
      * Relevé du plateau - La case à marquer comme pivot, `nil` si rien ne change
@@ -58,7 +65,9 @@ struct SuiviPivot: Equatable, Sendable {
         //Chevrons purs revus sur le pivot après une perte : le perso n'a pas bougé, il est retrouvé
         //sans seconde lecture. Un liseré seul ne confirme jamais un chevron pendant le lancer.
         let retrouve = perdue && pivot != nil && chevron == pivot
-        let confirmee = retrouve || (vue == contour && (!prudent || chevronsVus))
+        lectures = vue == contour ? lectures + 1 : 1
+        let requises = pivot == nil ? Self.lecturesPourPoser : Self.lecturesPourDeplacer
+        let confirmee = retrouve || (lectures >= requises && (!prudent || chevronsVus))
         manques = 0
         if confirmee { perdue = false }
         chevronsVus = chevron != nil
