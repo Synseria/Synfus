@@ -64,8 +64,9 @@ Synfus lit l'écran et affiche ; viser et lancer restent au joueur (CGU : aucun 
   (`PorteeSort.sortPrepare`) et `relevesApresSort` relevés après, les chevrons purs seuls** — la case
   visée porte un liseré plein, qui reste le temps du lancer ; le perso déplacé puis sort armé
   aussitôt est ainsi suivi. Une nouvelle case exige deux lectures. Le dessin est suspendu dès
-  qu’une autre case apparaît ou que deux relevés perdent le joueur. Une seule image masquée
-  est tolérée. Le raccourci de marquage manuel lève la suspension. **Le
+  qu’une autre case apparaît ou que `manquesAvantPerte` (3) relevés de suite perdent le joueur ;
+  ses chevrons revus sur le pivot le retrouvent sans seconde lecture (un perso immobile dont la
+  marque clignote garde son cercle ; un liseré seul ne suffit pas). Le raccourci de marquage manuel lève la suspension. **Le
   marquage du perso actif est fait de chevrons blancs aux quatre coins** (le premier tiers de chaque
   côté, le milieu vide) et le perso debout et son familier en cachent souvent trois : un seul coin
   net suffit (`chevron` : ses deux branches blanches à `seuilChevron`, à 2 px près en hauteur, pointe

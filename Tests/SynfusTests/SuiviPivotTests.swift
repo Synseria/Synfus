@@ -83,27 +83,43 @@ struct SuiviPivotTests {
         var suivi = SuiviPivot()
         let caseVue = Case(1, 2)
         _ = suivi.lu(contour: caseVue, chevron: nil, pivot: nil, sortArme: false)
-        for _ in 0..<2 { _ = suivi.lu(contour: nil, chevron: nil, pivot: nil, sortArme: false) }
+        for _ in 0..<SuiviPivot.manquesAvantPerte { _ = suivi.lu(contour: nil, chevron: nil, pivot: nil, sortArme: false) }
         #expect(suivi.lu(contour: caseVue, chevron: nil, pivot: nil, sortArme: false) == nil)
         #expect(suivi.lu(contour: nil, chevron: caseVue, pivot: nil, sortArme: true) == nil)
         #expect(suivi.lu(contour: nil, chevron: caseVue, pivot: nil, sortArme: true) == caseVue)
     }
 
-    @Test("Deux images sans joueur suspendent la visée jusqu'au retour confirmé ou au marquage manuel")
+    @Test("Trois images sans joueur suspendent la visée jusqu'à son retour ou au marquage manuel")
     func perteDuJoueur() {
         let joueur = Case(3, 4)
         var suivi = SuiviPivot()
         _ = suivi.lu(contour: nil, chevron: joueur, pivot: joueur, sortArme: true)
-        _ = suivi.lu(contour: nil, chevron: nil, pivot: joueur, sortArme: true)
-        #expect(!suivi.enAttente(joueur))
+        for _ in 1..<SuiviPivot.manquesAvantPerte {
+            _ = suivi.lu(contour: nil, chevron: nil, pivot: joueur, sortArme: true)
+            #expect(!suivi.enAttente(joueur))
+        }
         _ = suivi.lu(contour: nil, chevron: nil, pivot: joueur, sortArme: true)
         #expect(suivi.enAttente(joueur))
-        _ = suivi.lu(contour: nil, chevron: joueur, pivot: joueur, sortArme: true)
-        #expect(suivi.enAttente(joueur))
+        // Ses chevrons revus sur le pivot : retrouvé sans seconde lecture.
         _ = suivi.lu(contour: nil, chevron: joueur, pivot: joueur, sortArme: true)
         #expect(!suivi.enAttente(joueur))
         _ = suivi.lu(contour: nil, chevron: Case(5, 4), pivot: joueur, sortArme: true)
         suivi.oublier()
         #expect(!suivi.enAttente(joueur))
+    }
+
+    @Test("Perso immobile dont la marque clignote : le cercle reste ; un liseré sur le pivot ne le retrouve pas")
+    func marqueQuiClignote() {
+        let joueur = Case(3, 4)
+        var suivi = SuiviPivot()
+        for _ in 0..<5 {
+            _ = suivi.lu(contour: nil, chevron: joueur, pivot: joueur, sortArme: false)
+            _ = suivi.lu(contour: nil, chevron: nil, pivot: joueur, sortArme: false)
+            _ = suivi.lu(contour: nil, chevron: nil, pivot: joueur, sortArme: false)
+            #expect(!suivi.enAttente(joueur))
+        }
+        for _ in 0..<SuiviPivot.manquesAvantPerte { _ = suivi.lu(contour: nil, chevron: nil, pivot: joueur, sortArme: false) }
+        _ = suivi.lu(contour: joueur, chevron: nil, pivot: joueur, sortArme: false)
+        #expect(suivi.enAttente(joueur))
     }
 }

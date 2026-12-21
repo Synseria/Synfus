@@ -6,7 +6,10 @@
  * armé, et quelques relevés après (le liseré de la cible reste le temps du
  * lancer), seuls les chevrons purs comptent. Une case vue deux relevés de
  * suite devient le pivot ; une case vue une seule fois ne change rien (un
- * reflet ne déplace ni n'efface le pivot). Pur.
+ * reflet ne déplace ni n'efface le pivot). Le perso n'est perdu qu'après
+ * `manquesAvantPerte` relevés sans marque, et ses chevrons revus sur le pivot
+ * le retrouvent aussitôt : un perso immobile dont la marque clignote garde
+ * son cercle. Pur.
  */
 struct SuiviPivot: Equatable, Sendable {
     /// Une nouvelle position attend sa seconde lecture. Ne pas tracer depuis l'ancienne.
@@ -16,7 +19,8 @@ struct SuiviPivot: Equatable, Sendable {
 
     /** Dernière case vue cernée, confirmée ou non **/
     private(set) var vue: GrilleIso.Case?
-    private var manque = false
+    /** Relevés de suite sans marque nette **/
+    private var manques = 0
     private var perdue = false
     private var chevronsVus = false
     /** Relevés encore aux chevrons seuls depuis que le sort a été désarmé **/
@@ -24,6 +28,8 @@ struct SuiviPivot: Equatable, Sendable {
 
     /** Relevés aux chevrons seuls après un sort armé : le liseré de sa cible reste le temps du lancer **/
     static let relevesApresSort = 3
+    /** Relevés de suite sans marque (120 ms chacun) avant de tenir le perso pour perdu **/
+    static let manquesAvantPerte = 3
 
     /**
      * Relevé du plateau - La case à marquer comme pivot, `nil` si rien ne change
@@ -40,18 +46,20 @@ struct SuiviPivot: Equatable, Sendable {
 
         //Chevrons purs d'abord, la marque du jeu ; le contour en repli hors sort. Rien de net : le pivot reste
         guard let contour = prudent ? chevron : chevron ?? contour else {
-            //Une image masquée est tolérée, deux interrompent la confirmation.
-            if manque, vue != nil {
+            //Quelques images masquées sont tolérées ; au-delà, la confirmation s'interrompt
+            manques += 1
+            if manques >= Self.manquesAvantPerte, vue != nil {
                 vue = nil
                 perdue = true
             }
-            manque = true
             return nil
         }
 
-        //Un liseré seul ne confirme jamais un chevron pendant le lancer.
-        let confirmee = vue == contour && (!prudent || chevronsVus)
-        manque = false
+        //Chevrons purs revus sur le pivot après une perte : le perso n'a pas bougé, il est retrouvé
+        //sans seconde lecture. Un liseré seul ne confirme jamais un chevron pendant le lancer.
+        let retrouve = perdue && pivot != nil && chevron == pivot
+        let confirmee = retrouve || (vue == contour && (!prudent || chevronsVus))
+        manques = 0
         if confirmee { perdue = false }
         chevronsVus = chevron != nil
         vue = contour
