@@ -3,6 +3,48 @@
 Une section par version, `## X.Y.Z — AAAA-MM-JJ` : la release GitHub de `vX.Y.Z` en reprend le
 contenu (`Tools/notes-de-version.sh`), et `sh build.sh --publish` refuse une version absente d'ici.
 
+## 0.15.0 — 2026-12-21
+
+Version stable : elle reprend les préversions 0.15.0-rc.1 à rc.5 et ce qui suit.
+
+### Sécurité
+
+- Le cache des images de DofusDB n’accepte plus que des adresses de DofusDB et range chaque image sous un nom sûr : une adresse forgée ne peut plus écrire hors du dossier des caches. Les versions 0.10.1 à 0.15.0-rc.4 sont concernées ; mettez à jour ([GHSA-g4p4-94fh-r5p3](https://github.com/Synseria/Synfus/security/advisories/GHSA-g4p4-94fh-r5p3)).
+- Synfus est signé avec le runtime renforcé de macOS. Le certificat local « Synfus Dev » n’est plus utilisé et peut être supprimé du trousseau.
+
+### Nouveautés
+
+- **Bellaphone** : la nouvelle classe est reconnue, avec son emblème et sa couleur.
+- **macOS 26 minimum.** Une version qui exige un macOS plus récent que celui du Mac se dit sans se proposer.
+- **Nouvelle apparence**, commune aux apps Synseria : thème **Lagon** par défaut, thème et nuance dans Réglages → Thème (les réglages d’avant sont repris).
+- **Plein écran** : avec plusieurs clients chacun dans son espace plein écran, un raccourci ou un clic sur la barre affiche l’espace du personnage visé, sans figer la barre quand on enchaîne les bascules. **Tout en plein écran** passe les clients un par un.
+- **Barre à une rangée** : une pilule d’équipe et son menu, les outils en boutons-icônes. Le signal de bascule clignote trois fois, puis garde un contour fixe.
+- **Réglages** en onglets : en plus de Général et Thème, cinq onglets regroupent les réglages de Synfus ; les options de chaque aide sont aussi dans le menu de son panneau.
+- **Palette** : une seule rangée de puces, zaaps en cartes sur l’image de la carte du jeu, agrandie au survol.
+- **Panneau Recette** épinglable à côté du jeu ; un clic copie le nom d’un ingrédient.
+- **Données de DofusDB gardées** sur le Mac sans limite de temps : Synfus ne les redemande plus de lui-même. Dans Général → Avancé, « Actualiser » les retélécharge et « Vider les caches » efface aussi les images et les fiches gardées.
+- **Aides expérimentales**, désactivées par défaut, à activer séparément dans **En jeu → Sur le jeu** ; leurs indications restent à vérifier en jeu :
+  - contre le **Comte Harebourg**, la visée de la confusion sur la grille du combat, en fenêtre ou en plein écran ; le cercle du personnage ne saute plus pendant une lecture ;
+  - pour l’**Huppermage**, le tableau des combinaisons élémentaires, posé à gauche de l’écran et déplaçable.
+- **Boss** : une couronne les signale partout (barre, palette, fiches de donjon) ; le panneau prend la forme de celui des quêtes, titre sur deux lignes, et un bouton relit l’écran tout de suite.
+
+### Améliorations
+
+- **Chasse au trésor** : flèches des étapes lues plus sûrement, panneau compact avec boussole, historique des étapes ; les indices sont actualisés chaque jour.
+- **Trajets** : un zaap est proposé dès qu’il économise une carte ; le seuil se règle dans **En jeu → Avancé**.
+- **Lecture** : position et combat lus par défaut dès que macOS autorise l’enregistrement de l’écran ; les zones de lecture perdues se retrouvent seules.
+- **Quêtes** : liste ouverte avec bouton retour, suivi couvert, « Ici » replié en bas.
+- Le diagnostic regroupe les fenêtres par personnage et dit le résultat de la détection pour chaque zone.
+- **Statistiques d’utilisation** : la télémétrie commune aux apps Synseria (des compteurs, jamais de contenu).
+
+### Corrections
+
+- Le passage automatique ne manque plus un rebond du Dock et reconnaît mieux les clients ouverts depuis le launcher Ankama.
+- La surveillance des clients gelés et la lecture de l’ouverture à la session ne bloquent plus l’interface.
+- La lecture de la vie distingue mieux les PV du personnage des résistances affichées au survol.
+
+Merci à Sam Yelles (@Yelles) pour son signalement de sécurité et ses contributions à cette version.
+
 ## 0.15.0-rc.5 — 2026-12-21
 
 Préversion pour le canal Bêta. La version stable reste inchangée.
