@@ -465,7 +465,7 @@ enum RecherchePalette {
             guard let nom = Lieu.traduit(noms, contexte.langue), let donjon = donjons.donjon(boss: id) else { return nil }
             let lieu = Lieu.traduit(donjon.noms, contexte.langue) ?? "?"
             return EntreePalette(id: "boss:\(id)", genre: .monstre, titre: nom, sousTitre: avecNiveau(L("palette.boss", lieu), donjon),
-                                 effet: .donjon(donjon.id))
+                                 symbole: Boss.symbole, effet: .donjon(donjon.id))
         }
         .alphabetiques()
     }

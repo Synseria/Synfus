@@ -8,6 +8,9 @@ enum Boss: String, CaseIterable, Codable, Sendable {
     /// Sa valeur est la sauvegarde du boss choisi : elle ne change plus.
     case talKasha = "talKasha"
 
+    /** Symbole des boss, le même partout : barre, panneau, fiche de donjon, palette **/
+    static let symbole = "crown"
+
     /// Ce que l'aide lit en combat, en plus du bouton de combat qui compte les
     /// tours.
     var lectures: [GenreLecture] {

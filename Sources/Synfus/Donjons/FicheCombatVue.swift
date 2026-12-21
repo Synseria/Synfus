@@ -14,7 +14,7 @@ struct FicheCombatVue: View {
         VStack(alignment: .leading, spacing: Jetons.espace1) {
             HStack(alignment: .firstTextBaseline, spacing: Jetons.espace1) {
                 if let nom {
-                    Image(systemName: "crown").foregroundStyle(Color.jeton(\.accentTexte))
+                    Image(systemName: Boss.symbole).foregroundStyle(Color.jeton(\.accentTexte))
                     Text(nom).font(Jetons.typoMicro.font)
                     Spacer(minLength: Jetons.espace2)
                 }

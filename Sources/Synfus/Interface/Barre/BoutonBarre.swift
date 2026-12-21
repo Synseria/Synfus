@@ -21,7 +21,7 @@ enum BoutonBarre: String, CaseIterable, Sendable {
     var symbole: String {
         switch self {
         case .quetes: "scroll"
-        case .boss: "scope"
+        case .boss: Boss.symbole
         case .chasse: "flag.checkered"
         case .forgemagie: "wand.and.stars"
         case .almanax: "calendar"

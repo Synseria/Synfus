@@ -75,6 +75,9 @@ struct DonjonsTests {
         #expect(RecherchePalette.lieux(contexte).first?.effet == .donjon(71))
         let boss = RecherchePalette.boss(contexte)
         #expect(boss.first { $0.titre == "Comte Harebourg" }?.effet == .donjon(71))
+        // Un boss porte le symbole des boss, le même que la barre et sa fiche.
+        #expect(boss.allSatisfy { $0.symbole == Boss.symbole })
+        #expect(BoutonBarre.boss.symbole == Boss.symbole)
         #expect(RecherchePalette.entrees("kimbo", contexte).contains { $0.effet == .donjon(28) })
         contexte.donjons = nil
         #expect(RecherchePalette.lieux(contexte).first?.effet == .trajet(x: -67, y: -75, sousZone: 794))

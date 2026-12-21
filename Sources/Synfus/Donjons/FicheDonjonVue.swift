@@ -32,7 +32,7 @@ struct FicheDonjonVue: View {
 
     private func option(_ onglet: OngletFiche, _ detail: DetailDonjon?) -> SegmenteIcones<OngletFiche>.Option {
         switch onglet {
-        case .boss: return .init(valeur: onglet, titre: L("donjon.boss"), symbole: "crown")
+        case .boss: return .init(valeur: onglet, titre: L("donjon.boss"), symbole: Boss.symbole)
         case .conseils: return .init(valeur: onglet, titre: L("donjon.conseils"), symbole: "lightbulb", aide: L("donjon.conseils.aide"))
         case .monstres:
             let nombre = detail?.monstres.filter { !$0.boss }.count ?? 0
