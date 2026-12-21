@@ -102,7 +102,13 @@ final class ClassesStore: ObservableObject {
 
     /// L'emplacement **modifiable** de l'icône, celui du dossier de l'utilisateur.
     func url(forKey key: String) -> URL {
-        directory.appendingPathComponent("\(key).png")
+        Self.fichierIcone(key, dans: directory)
+    }
+
+    /// Toujours un fichier de `dossier` : la clé d'une classe nouvelle est le nom rendu par DofusDB,
+    /// ses « / » deviennent « _ » (et « .. » donne « ...png »).
+    nonisolated static func fichierIcone(_ key: String, dans dossier: URL) -> URL {
+        dossier.appending(path: key.replacingOccurrences(of: "/", with: "_") + ".png", directoryHint: .notDirectory)
     }
 
     /// Variante à la taille d'un menu. `NSMenuItem` affiche l'image à sa taille

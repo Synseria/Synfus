@@ -27,6 +27,11 @@ enum DofusDB {
     static let parPage = 50
     private static let api = URL(string: "https://api.dofusdb.fr")!
 
+    /// Une adresse en HTTPS chez DofusDB : la seule qu'une réponse de l'API fasse contacter.
+    static func estChezDofusDB(_ url: URL) -> Bool {
+        url.scheme == api.scheme && url.host() == api.host()
+    }
+
     /// Les seuls champs à rendre : les sous-zones portent la liste de leurs
     /// cartes, dix fois plus lourde que ce qu'on en lit.
     static func selection(_ champs: [String]) -> [URLQueryItem] {

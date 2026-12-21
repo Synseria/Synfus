@@ -96,5 +96,9 @@ enum ClassesDofusDB {
 }
 
 private extension ClassesDofusDB.ClasseAPI {
-    var embleme: URL { img.flatMap(URL.init(string:)) ?? DofusDB.emblemeClasse(id) }
+    /// L'adresse rendue par DofusDB si elle y reste ; sinon l'adresse construite.
+    var embleme: URL {
+        if let img, let url = URL(string: img), DofusDB.estChezDofusDB(url) { return url }
+        return DofusDB.emblemeClasse(id)
+    }
 }
