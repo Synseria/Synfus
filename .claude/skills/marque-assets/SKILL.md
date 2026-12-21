@@ -8,7 +8,7 @@ user-invocable: false
 
 ## Classes — `Sources/Synfus/Classes/`
 
-- **Une règle, deux données** : `DofusClass.integrees` (19 classes : identifiant DofusDB, noms
+- **Une règle, deux données** : `DofusClass.integrees` (20 classes : identifiant DofusDB, noms
   fr/en/es, couleur) est la reconnaissance hors ligne et la seule source des couleurs ;
   `ClassesDofusDB` télécharge `breeds` (au démarrage si plus de 30 jours, ou « Actualiser » de Général ▸ Avancé),
   le garde dans `Application Support/Synfus/Classes.json` (format versionné) et

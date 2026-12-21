@@ -8,13 +8,14 @@ struct DofusClassTests {
 
     /// Les clés nomment les icônes déjà rangées par l'utilisateur
     /// (`iop.png`) : en changer une, c'est perdre son icône.
-    @Test("Les 19 classes intégrées gardent leurs clés et leurs identifiants DofusDB")
+    @Test("Les 20 classes intégrées gardent leurs clés et leurs identifiants DofusDB")
     func clesStables() {
         #expect(DofusClass.integrees.map(\.key) == [
             "feca", "osamodas", "enutrof", "sram", "xelor", "ecaflip", "eniripsa", "iop", "cra", "sadida",
             "sacrieur", "pandawa", "roublard", "zobal", "steamer", "eliotrope", "huppermage", "ouginak", "forgelance",
+            "bellaphone",
         ])
-        #expect(DofusClass.integrees.map(\.idDofusDB) == Array(1...18) + [20])
+        #expect(DofusClass.integrees.map(\.idDofusDB) == Array(1...18) + [20, 21])
     }
 
     /// Le titre de fenêtre porte les accents, la clé de rangement n'en a pas :

@@ -52,7 +52,7 @@ enum DofusClass {
         return embleme.map(Provenance.dofusDB)
     }
 
-    /// Les 19 classes, dans l'ordre du jeu, avec leur identifiant DofusDB.
+    /// Les 20 classes, dans l'ordre du jeu, avec leur identifiant DofusDB.
     /// C'est la reconnaissance hors ligne — le premier lancement sans réseau
     /// retrouve chaque classe — et la seule source des couleurs, choisies pour
     /// rester distinctes les unes des autres, en clair comme en sombre.
@@ -78,6 +78,7 @@ enum DofusClass {
         integree(17, "Huppermage", en: "Huppermage", es: "Hipermago", Color(red: 0.48, green: 0.38, blue: 0.80)),
         integree(18, "Ouginak", en: "Ouginak", es: "Uginak", Color(red: 0.66, green: 0.46, blue: 0.32)),
         integree(20, "Forgelance", en: "Forgelance", es: "Forjalanza", Color(red: 0.34, green: 0.52, blue: 0.74)),
+        integree(21, "Bellaphone", en: "Bellaphone", es: "Belíade", Color(red: 0.80, green: 0.32, blue: 0.60)),
     ]
 
     private static func integree(_ id: Int, _ fr: String, en: String, es: String, _ color: Color) -> Breed {
