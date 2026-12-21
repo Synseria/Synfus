@@ -83,25 +83,41 @@ enum DockInspector {
         let date: Date
     }
 
+    /// Borne de chaque question posée au Dock, au lieu de la seconde commune
+    /// (`WindowManager`) : un saut ne dure qu'une seconde, et un Dock occupé
+    /// — animation d'espace, Mission Control — qui retient un tour aussi
+    /// longtemps le ferait manquer en entier. Mieux vaut sauter un tour.
+    private static let borneAX: Float = 0.25
+
     /// L'élément racine Accessibilité du Dock. `nil` s'il n'est pas lancé.
     private static func runningDock() -> AXHandle? {
         guard let dock = NSRunningApplication
             .runningApplications(withBundleIdentifier: "com.apple.dock").first
         else { return nil }
-        return AXHandle.application(dock.processIdentifier)
+        let element = AXHandle.application(dock.processIdentifier)
+        AXUIElementSetMessagingTimeout(element.element, borneAX)
+        return element
     }
 
     /// Le tour complet : retrouve les éléments AX des icônes Dofus et du bandeau.
-    /// Rend `nil` si le Dock n'est pas lancé.
+    /// Rend `nil` si le Dock n'est pas lancé, ou si sa lecture a échoué.
     static func discoverStructure(pids: Set<pid_t>, now: Date) -> Structure? {
         guard let axDock = runningDock() else { return nil }
 
         var items: [(title: String, x: CGFloat, element: AXHandle)] = []
         var strip: AXHandle?
 
-        for list in AccessibilityReader.children(axDock) {
+        // Le Dock a toujours au moins une liste : aucune, c'est une lecture en échec, pas un Dock
+        // vide — on le dit (`nil`) pour que le tour suivant réessaie.
+        let listes = AccessibilityReader.children(axDock)
+        guard !listes.isEmpty else { return nil }
+        for list in listes {
+            // La borne posée sur la racine ne s'hérite pas : chaque élément lu, et gardé pour le
+            // tour léger, porte la sienne.
+            AXUIElementSetMessagingTimeout(list.element, borneAX)
             var holdsDofus = false
             for element in AccessibilityReader.children(list) {
+                AXUIElementSetMessagingTimeout(element.element, borneAX)
                 guard let title = AccessibilityReader.stringAttribute(element, kAXTitleAttribute),
                       title.lowercased().contains("dofus"),
                       AccessibilityReader.stringAttribute(element, kAXSubroleAttribute) == applicationDockItem,

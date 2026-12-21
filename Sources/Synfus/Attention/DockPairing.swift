@@ -3,7 +3,7 @@ import ApplicationServices
 /// À quel perso appartient l'icône du Dock qui vient de rebondir.
 ///
 /// L'hypothèse reste la même qu'avant — rang dans le Dock (trié par abscisse)
-/// ↔ rang par pid croissant, les deux suivant l'ordre de lancement — mais elle
+/// ↔ rang par heure de démarrage, les deux suivant l'ordre de lancement — mais elle
 /// est appliquée au bon grain. Une icône du Dock appartient à un **processus**,
 /// alors que `clients` porte un perso par **fenêtre** : apparier les deux
 /// listes rang à rang ne tient que si elles ont exactement la même longueur, et
@@ -23,8 +23,17 @@ enum DockPairing {
     /// d'affichage. `nil` pour une icône sans pid connu — il y a alors plus
     /// d'icônes que de processus Dofus vivants, et l'appariement n'est plus
     /// digne de confiance (cf. `fiable`).
-    static func pids(nombreIcones: Int, pidsVivants: Set<pid_t>) -> [pid_t?] {
-        let ordonnes = pidsVivants.sorted()
+    ///
+    /// L'ordre est celui des `lancements` (heure de démarrage de chaque processus), pas celui des
+    /// pid : le compteur de pid reboucle, et un client relancé peut recevoir un pid plus petit
+    /// alors que son icône s'ajoute à droite. Un pid sans heure connue passe après les autres,
+    /// par pid croissant.
+    static func pids(nombreIcones: Int, pidsVivants: Set<pid_t>,
+                     lancements: [pid_t: TimeInterval]) -> [pid_t?] {
+        let ordonnes = pidsVivants.sorted {
+            let (a, b) = (lancements[$0] ?? .infinity, lancements[$1] ?? .infinity)
+            return a != b ? a < b : $0 < $1
+        }
         return (0..<max(nombreIcones, 0)).map { rang in
             rang < ordonnes.count ? ordonnes[rang] : nil
         }
@@ -38,11 +47,12 @@ enum DockPairing {
     /// c'est celui que le tri par pid puis par ordre de la barre place devant,
     /// et le Dock n'a de toute façon qu'une icône à lui donner.
     static func apparier(
-        nombreIcones: Int, pidsVivants: Set<pid_t>, clients: [DofusClient]
+        nombreIcones: Int, pidsVivants: Set<pid_t>, clients: [DofusClient],
+        lancements: [pid_t: TimeInterval]
     ) -> [DofusClient?] {
         var parPID: [pid_t: DofusClient] = [:]
         for client in clients where parPID[client.pid] == nil { parPID[client.pid] = client }
-        return pids(nombreIcones: nombreIcones, pidsVivants: pidsVivants).map { pid in
+        return pids(nombreIcones: nombreIcones, pidsVivants: pidsVivants, lancements: lancements).map { pid in
             pid.flatMap { parPID[$0] }
         }
     }

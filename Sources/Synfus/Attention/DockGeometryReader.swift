@@ -43,7 +43,7 @@ enum DockRefreshPolicy {
 ///
 /// En régime permanent, un tour ne coûte qu'un aller-retour par icône Dofus et
 /// un pour le bandeau ; le tour complet en coûte plusieurs dizaines. Chacun est
-/// un IPC synchrone vers le Dock, borné à 1 s : sur main, un Dock occupé — une
+/// un IPC synchrone vers le Dock, borné à 0,25 s : sur main, un Dock occupé — une
 /// animation d'espace, Mission Control — figeait la barre et les raccourcis
 /// dix fois par seconde. Exécuteur propre, comme `ClientInventoryEngine` : ces
 /// attentes n'ont rien à faire sur le pool coopératif.
