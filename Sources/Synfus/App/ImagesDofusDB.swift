@@ -1,4 +1,5 @@
 import AppKit
+import CryptoKit
 import ImageIO
 import SwiftUI
 import SynseriaDesign
@@ -68,7 +69,7 @@ final class ImagesDofusDB {
         guard Ressources.visuelsDuJeu else { return nil }
         if let tache = enCours[demande] { return await tache.value }
         let url = demande.url
-        let fichier = dossier.appending(path: url.pathComponents.suffix(2).joined(separator: "-"))
+        let fichier = dossier.appending(path: Self.nomDeFichier(url), directoryHint: .notDirectory)
         let tache = Task<NSImage?, Never> {
             let decodee = await Task.detached { () -> CGImage? in
                 guard let original = await Self.original(url, fichier: fichier, reseauDAbord: reseauDAbord) else { return nil }
@@ -87,6 +88,12 @@ final class ImagesDofusDB {
         let image = await tache.value
         enCours[demande] = nil
         return image
+    }
+
+    /// Le nom du fichier de cache : l'empreinte SHA-256 de l'adresse complète. Jamais tiré du
+    /// chemin de l'URL, qu'une adresse venue de DofusDB ferait sortir de `dossier`.
+    nonisolated static func nomDeFichier(_ url: URL) -> String {
+        SHA256.hash(data: Data(url.absoluteString.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 
     /// Du disque, sinon du réseau, qui le remplit — ou du réseau d'abord.

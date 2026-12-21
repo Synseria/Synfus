@@ -58,6 +58,24 @@ struct ClassesDofusDBTests {
         #expect(catalogue.breed(forKey: "eliotrope")?.embleme == DofusDB.emblemeClasse(16))
     }
 
+    @Test("Un emblème hors de https://api.dofusdb.fr retombe sur l'adresse construite")
+    func emblemeEtranger() {
+        for img in ["https://evil.example/x.png", "http://api.dofusdb.fr/x.png", "img/x.png",
+                    "https://api.dofusdb.fr.evil.example/x.png", "https://evil.example/a/%2F..%2F..%2F.zshrc"] {
+            let catalogue = ClassesDofusDB.catalogue([classe(13, fr: "Roublard", img: img)])
+            #expect(catalogue.breed(forKey: "roublard")?.embleme == DofusDB.emblemeClasse(13), "\(img)")
+        }
+    }
+
+    @Test("L'icône d'une classe reste dans son dossier, quel que soit son nom")
+    func iconeDansSonDossier() {
+        let dossier = URL(filePath: "/tmp/Classes", directoryHint: .isDirectory)
+        for cle in ["roublard", "../../Documents/Photo", "..", "a/b"] {
+            let fichier = ClassesStore.fichierIcone(cle, dans: dossier).standardizedFileURL
+            #expect(fichier.deletingLastPathComponent() == dossier.standardizedFileURL, "\(cle)")
+        }
+    }
+
     @Test("Un nom manquant chez DofusDB garde celui de la table")
     func nomManquant() {
         let catalogue = ClassesDofusDB.catalogue([classe(13, fr: "Roublard", en: nil, es: nil)])
