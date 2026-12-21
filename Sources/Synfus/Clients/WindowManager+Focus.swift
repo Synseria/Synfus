@@ -16,22 +16,41 @@ extension WindowManager {
 
     /// `signaler` : faire clignoter la pastille du perso atteint
     /// (`basculeSignalee`) si le réglage le veut. Faux quand le geste vient
-    /// de la pastille elle-même.
-    func focus(_ client: DofusClient, signaler: Bool = true) {
+    /// de la pastille elle-même. `compter` : noter le perso comme joué — faux
+    /// quand Synfus ne fait que traverser les clients (« Tout en plein écran »).
+    func focus(_ client: DofusClient, signaler: Bool = true, compter: Bool = true) {
+        let debut = ProcessInfo.processInfo.systemUptime
+        basculeLanceeA = debut
+        basculeCible = client.pid
         let reachable = isReachable(client)
         if signaler, prefs.signalerBascule, client.pid != frontmostPID {
             signalerBascule(client)
         }
         if reachable {
-            AccessibilityReader.unminimize(client.axWindow)
+            // La question « réduite ? » attend la réponse du jeu, qui ne répond qu'entre deux
+            // images. Posée hors du fil principal, elle ne retarde ni l'activation ni la mise à
+            // jour de la barre.
+            let fenetre = client.axWindow
+            Task.detached(priority: .userInitiated) { AccessibilityReader.unminimize(fenetre) }
         }
 
-        // L'activation vient en premier : c'est elle, et non `AXRaise`, qui fait
-        // basculer macOS vers l'espace où vit la fenêtre quand le client est en
-        // plein écran. Dans l'ordre inverse, le raise s'appliquait à une fenêtre
-        // d'un autre espace et ne menait nulle part.
+        // L'activation vient en premier : elle donne le clavier au client. Sur macOS 27, elle
+        // n'affiche pas pour autant l'espace d'un client en plein écran ailleurs (avec ou sans
+        // l'option de Mission Control) : c'est `AXRaise` sur sa fenêtre qui fait le voyage
+        // (`FenetreAutreEspace`), une fois l'activation engagée. La décision se prend sur ce que
+        // le serveur de fenêtres affiche, pas sur l'état dormant de l'inventaire, qui peut avoir
+        // un relevé de retard quand on enchaîne vite. La bascule est ensuite vérifiée, et reprise
+        // si macOS l'a annulée en fin d'animation (`FenetreAutreEspace.suivre`). Un client gelé
+        // ou en cours de fermeture n'a que l'activation : chaque appel AX lui coûterait la borne.
+        let geste = FenetreAutreEspace.nouveauGeste()
+        let devantAvant = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        let affichee = FenetreAutreEspace.estAffichee(pid: client.pid)
         NSRunningApplication(processIdentifier: client.pid)?.activate()
+        let activation = Int((ProcessInfo.processInfo.systemUptime - debut) * 1000)
         WindowArranger.shared.suivreBascule(vers: client)
+        if !unreachablePIDs.contains(client.pid) {
+            FenetreAutreEspace.suivre(client, geste: geste, devantAvant: devantAvant, raiseDabord: !affichee)
+        }
 
         // Les attributs AX ne servent qu'à départager plusieurs fenêtres d'un même
         // processus ; on les pose une fois la transition d'espace engagée — et
@@ -55,15 +74,19 @@ extension WindowManager {
         // aucune ne viendra, et le drapeau resterait collé jusqu'à une
         // activation extérieure qu'il ferait passer pour la nôtre.
         selfActivatedPID = frontmostPID == client.pid ? nil : client.pid
+        selfActivatedDepuis = Date()
         setFrontmost(pid: client.pid, isDofus: true)
         AttentionWatcher.shared.clear(client)
-        UsageStore.shared.noterPersoJoue(client.name)
+        if compter { UsageStore.shared.noterPersoJoue(client.name) }
+        let total = Int((ProcessInfo.processInfo.systemUptime - debut) * 1000)
+        Self.journalBascule.notice("pid \(client.pid, privacy: .public) : bascule demandée — activation à +\(activation, privacy: .public) ms, barre mise à jour à +\(total, privacy: .public) ms\(affichee ? "" : " (autre espace)", privacy: .public)")
     }
 
     /// Désigne la pastille à faire clignoter, le temps de `dureeSignal`. Une
     /// bascule suivante reprend le signal à son compte : une seule pastille
     /// clignote à la fois, celle où l'on est.
     private func signalerBascule(_ client: DofusClient) {
+        generationSignal &+= 1
         basculeSignalee = client.slotKey
         finSignal?.cancel()
         let item = DispatchWorkItem {

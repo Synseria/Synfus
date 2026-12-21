@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import Combine
+import os
 
 @MainActor
 final class WindowManager: ObservableObject {
@@ -29,6 +30,9 @@ final class WindowManager: ObservableObject {
     /// La pastille qui clignote : le perso sur lequel Synfus vient de
     /// basculer, pendant `dureeSignal`. Cf. `SwitchBlink`.
     @Published var basculeSignalee: String?
+    /// Chaque signal de bascule : une nouvelle bascule vers la même pastille recrée son contour
+    /// (`SwitchBlink`), qui rebat au lieu de rester fixe.
+    @Published var generationSignal = 0
     var finSignal: DispatchWorkItem?
     static let dureeSignal: TimeInterval = 1.5
 
@@ -85,6 +89,26 @@ final class WindowManager: ObservableObject {
     /// d'activation qui en découle n'est pas une nouvelle de l'extérieur : elle
     /// n'a pas besoin d'un inventaire dans les 200 ms.
     var selfActivatedPID: pid_t?
+    /// Quand Synfus a basculé pour la dernière fois : un `selfActivatedPID` resté collé (activation
+    /// refusée, client mort) ne doit pas retarder les inventaires des désactivations suivantes, et
+    /// la barre ne se fie à la cible plutôt qu'à `frontmostApplication` que pendant
+    /// `selfActivationSettle`.
+    var selfActivatedDepuis = Date.distantPast
+    /// Début de la dernière bascule demandée (horloge monotone), pour les mesures du journal.
+    var basculeLanceeA: TimeInterval = 0
+    /// Le processus visé par la dernière bascule de Synfus.
+    var basculeCible: pid_t?
+    /// Synfus a basculé il y a moins de `selfActivationSettle`.
+    private var basculeRecente: Bool {
+        Date().timeIntervalSince(selfActivatedDepuis) < Self.selfActivationSettle
+    }
+    /// La barre montre la cible d'une bascule récente : `frontmostApplication` peut encore nommer
+    /// l'app quittée, seule une réponse qui nomme la cible la fait changer.
+    private var cibleTenue: Bool {
+        basculeRecente && basculeCible != nil && frontmostPID == basculeCible
+    }
+    /// Lisible par `log show --predicate 'subsystem == "fr.synseria.Synfus" AND category == "bascule"'`.
+    static let journalBascule = Logger(subsystem: "fr.synseria.Synfus", category: "bascule")
     /// Tous les processus Dofus vivants, persos ou non : un client resté au
     /// login sur un autre bureau n'est pas dans `clients` mais a bien son icône
     /// dans le Dock, et c'est ce compte-là qui périme le cache de structure.
@@ -166,21 +190,45 @@ final class WindowManager: ObservableObject {
 
                 MainActor.assumeIsolated {
                     guard let self else { return }
+                    let depuisBascule = Int((ProcessInfo.processInfo.systemUptime - self.basculeLanceeA) * 1000)
+                    let basculeRecente = self.basculeRecente
                     if activated, let pid {
                         self.setFrontmost(pid: pid, bundleID: bundleID)
+                        if pid == self.selfActivatedPID {
+                            Self.journalBascule.notice("pid \(pid, privacy: .public) : activation confirmée par macOS (+\(depuisBascule, privacy: .public) ms)")
+                        }
+                    } else if self.selfActivatedPID != nil, basculeRecente {
+                        // La désactivation de l'app quittée, arrivée avant l'activation de la
+                        // cible d'une bascule de Synfus : `frontmostApplication` désigne encore
+                        // l'app quittée, et la relire ramenait la barre sur l'ancien perso
+                        // jusqu'à l'activation. La barre reste sur la cible ; l'activation la
+                        // confirme, et le timer de 2 s corrige une activation refusée.
+                        Self.journalBascule.notice("pid \(pid ?? 0, privacy: .public) désactivé pendant la bascule (+\(depuisBascule, privacy: .public) ms) : barre gardée sur la cible")
                     } else {
-                        // Une désactivation ne dit pas qui prend la relève : là,
-                        // `frontmostApplication` est à jour, ou le sera au prochain
-                        // tour de timer.
-                        self.setFrontmost(NSWorkspace.shared.frontmostApplication)
+                        // Une désactivation ne dit pas qui prend la relève : on le demande à
+                        // `frontmostApplication`. Mais elle arrive souvent *après* l'activation
+                        // de l'app suivante, et `frontmostApplication` désigne alors encore l'app
+                        // qui vient de se désactiver : cette réponse périmée est ignorée, comme
+                        // toute autre que la cible d'une bascule récente (`cibleTenue`).
+                        let devant = NSWorkspace.shared.frontmostApplication
+                        let perimee = pid != nil && devant?.processIdentifier == pid
+                        if perimee || self.cibleTenue {
+                            Self.journalBascule.notice("pid \(pid ?? 0, privacy: .public) désactivé (+\(depuisBascule, privacy: .public) ms) ; macOS donne devant pid \(devant?.processIdentifier ?? 0, privacy: .public) — \(perimee ? "réponse périmée" : "bascule récente", privacy: .public), barre inchangée")
+                        } else {
+                            self.setFrontmost(devant)
+                        }
                     }
                     self.visibiliteARevoir(true)
 
                     // Une activation que Synfus a lui-même provoquée n'apprend
                     // rien : la barre est déjà à jour, et l'inventaire peut
-                    // attendre la fin de la transition d'espace.
+                    // attendre la fin de la transition d'espace. La désactivation
+                    // qui la précède non plus : sans la même attente, un
+                    // inventaire partirait en pleine transition.
                     if activated, let pid, pid == self.selfActivatedPID {
                         self.selfActivatedPID = nil
+                        self.refreshSoon(after: Self.selfActivationSettle)
+                    } else if !activated, self.selfActivatedPID != nil, basculeRecente {
                         self.refreshSoon(after: Self.selfActivationSettle)
                     } else {
                         self.refreshSoon()
@@ -312,7 +360,10 @@ final class WindowManager: ObservableObject {
         lastRefresh = Date()
         let granted = AXIsProcessTrusted()
         if granted != accessibilityGranted { accessibilityGranted = granted }
-        setFrontmost(NSWorkspace.shared.frontmostApplication)
+        let devant = NSWorkspace.shared.frontmostApplication
+        if !cibleTenue || devant?.processIdentifier == basculeCible {
+            setFrontmost(devant)
+        }
 
         guard granted else {
             if !clients.isEmpty {
