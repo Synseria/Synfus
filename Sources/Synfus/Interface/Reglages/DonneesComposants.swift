@@ -3,14 +3,27 @@ import SynseriaDesign
 
 /// Les briques des listes de données (Zaaps, Lieux, PNJ) : l'étiquette, le favori, le trajet.
 
-/// Les données du jeu tirées de DofusDB, en une ligne : la plus ancienne de leurs dates, et le geste qui
-/// relance les quatre (`DonneesDuJeu.actualiser`). Un échec se dit dans la section de la donnée.
+/// Les données du jeu tirées de DofusDB, en une ligne : la plus ancienne de leurs dates, le geste qui
+/// relance les quatre (`DonneesDuJeu.actualiser`) et celui qui vide tous les caches
+/// (`CachesDofusDB.vider`). Un échec se dit dans la section de la donnée.
 struct LigneDonneesDuJeu: View {
     @ObservedObject private var carte = CarteStore.shared
     @ObservedObject private var quetes = QuetesStore.shared
     @ObservedObject private var classes = ClassesStore.shared
     @ObservedObject private var chasse = ChasseModele.shared
     @State private var enCours = false
+
+    /**
+     * Lancement d'un geste sur les données - Un seul à la fois, l'indicateur pendant ce temps
+     */
+    private func lancer(_ geste: @escaping @MainActor () async -> Void) {
+        //Indicateur, geste, puis fin
+        enCours = true
+        Task {
+            await geste()
+            enCours = false
+        }
+    }
 
     var body: some View {
         let date = DonneesDuJeu.dateAJour(carte: carte.carte.date, quetes: quetes.quetes?.date, classes: classes.date,
@@ -20,14 +33,10 @@ struct LigneDonneesDuJeu: View {
               aide: L("donnees.aide")) {
             HStack(spacing: Jetons.espace2) {
                 if enCours { ProgressView().controlSize(.small) }
-                Button(L("donnees.actualiser")) {
-                    enCours = true
-                    Task {
-                        await DonneesDuJeu.actualiser()
-                        enCours = false
-                    }
-                }
-                .disabled(enCours)
+                Button(L("donnees.vider")) { lancer { await CachesDofusDB.vider() } }
+                    .disabled(enCours)
+                Button(L("donnees.actualiser")) { lancer { await DonneesDuJeu.actualiser() } }
+                    .disabled(enCours)
             }
         }
     }

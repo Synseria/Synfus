@@ -23,6 +23,14 @@ final class AlmanaxStore: ObservableObject {
         Almanax.semaine(depuis: date).map { Jour(jour: $0, almanax: jours[$0]) }
     }
 
+    /**
+     * Oubli des jours en mémoire (« Vider les caches ») - Redemandés à l'entrée de la vue
+     */
+    func oublier() {
+        //Jours vides
+        jours = [:]
+    }
+
     func preparer() {
         let attendus = Almanax.semaine(depuis: Date())
         guard demande == nil, !Almanax.manquants(attendus, connus: Set(jours.keys)).isEmpty else { return }

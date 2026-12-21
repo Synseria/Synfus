@@ -33,7 +33,7 @@ struct CartesInterieures: Codable, Equatable, Sendable {
     // MARK: - Disque
 
     /// `~/Library/Application Support/Synfus/Interieurs.json`
-    private static var fichier: URL {
+    static var fichier: URL {
         Ressources.dossierUtilisateur.appending(path: "Interieurs.json", directoryHint: .notDirectory)
     }
 

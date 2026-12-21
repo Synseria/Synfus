@@ -110,9 +110,14 @@ gardé par le collecteur tant qu'il suit `usage.[a-z0-9_]+` (de même `reglage.*
 
 ## Données du jeu — `App/DonneesDuJeu.swift`
 
-Carte, cartes intérieures, quêtes, classes et indices de chasse : lues au lancement par leurs stores, puis
-`DonneesDuJeu` les revoit chaque jour ; chacune ne se retélécharge que passée
-`DofusDB.peremption` (30 jours). Fiches « Où trouver » : à la demande, 30 jours ; almanax : les sept jours d'une semaine, à l'entrée de sa vue. Une nouvelle source DofusDB gardée sur disque s'ajoute à
-`DonneesDuJeu.rafraichir`. Le geste de l'utilisateur est une seule ligne, Général ▸ Avancé
-(`LigneDonneesDuJeu` : « à jour le <plus ancienne date> » + « Actualiser » = `DonneesDuJeu.actualiser`,
-qui force les quatre) ; un échec se dit dans la section de la donnée (Lieux, Classes, panneau de chasse).
+Carte, cartes intérieures, quêtes, classes et indices de chasse : lues au lancement par leurs stores ;
+**une donnée gardée ne se redemande jamais seule** (`DofusDB.aTelecharger` : seulement si elle n'a
+jamais été téléchargée ; `DonneesDuJeu` revoit chaque jour ce qui manque encore). Fiches « Où trouver »,
+runes, rayons de chasse : à la demande, gardés de même ; almanax : les sept jours d'une semaine, à
+l'entrée de sa vue. Une nouvelle source DofusDB gardée sur disque s'ajoute à `DonneesDuJeu.rafraichir`
+**et à `CachesDofusDB.elements`**. Les gestes de l'utilisateur tiennent sur une ligne, Général ▸ Avancé
+(`LigneDonneesDuJeu` : « à jour le <plus ancienne date> », « Actualiser » = `DonneesDuJeu.actualiser`,
+qui force les cinq (intérieurs compris), et « Vider les caches » = `CachesDofusDB.vider` : la liste fermée des fichiers
+de DofusDB et `Caches/Synfus/DofusDB`, jamais les icônes de l'utilisateur ni les réglages, chaque
+chemin vérifié sous un dossier de Synfus, puis `actualiser`) ; un échec se dit dans la section de la
+donnée (Lieux, Classes, panneau de chasse).

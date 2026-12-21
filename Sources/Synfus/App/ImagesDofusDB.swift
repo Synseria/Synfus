@@ -36,10 +36,19 @@ final class ImagesDofusDB {
     }()
     private var enCours: [Demande: Task<NSImage?, Never>] = [:]
     /// `~/Library/Caches/Synfus/DofusDB`
-    private let dossier = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+    static let dossier = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         .appending(path: "Synfus/DofusDB", directoryHint: .isDirectory)
 
     private init() {}
+
+    /**
+     * Oubli des images en mémoire (« Vider les caches ») - Redemandées au prochain affichage
+     */
+    func oublier() {
+        //Images telles quelles et copies réduites
+        memoire = [:]
+        reduites.removeAllObjects()
+    }
 
     /// Déjà chargée : pour dessiner sans attendre ni clignoter.
     func enMemoire(_ url: URL, cote: Int? = nil) -> NSImage? {
@@ -69,7 +78,7 @@ final class ImagesDofusDB {
         guard Ressources.visuelsDuJeu else { return nil }
         if let tache = enCours[demande] { return await tache.value }
         let url = demande.url
-        let fichier = dossier.appending(path: Self.nomDeFichier(url), directoryHint: .notDirectory)
+        let fichier = Self.dossier.appending(path: Self.nomDeFichier(url), directoryHint: .notDirectory)
         let tache = Task<NSImage?, Never> {
             let decodee = await Task.detached { () -> CGImage? in
                 guard let original = await Self.original(url, fichier: fichier, reseauDAbord: reseauDAbord) else { return nil }

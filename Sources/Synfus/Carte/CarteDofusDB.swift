@@ -64,7 +64,7 @@ enum CarteDofusDB {
     }
 
     /// `~/Library/Application Support/Synfus/Carte.json`
-    private static var fichier: URL {
+    static var fichier: URL {
         Ressources.dossierUtilisateur.appending(path: "Carte.json", directoryHint: .notDirectory)
     }
 

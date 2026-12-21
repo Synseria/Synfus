@@ -4,8 +4,8 @@ import SynseriaDesign
 
 /// Les classes en vigueur et leurs emblèmes, pour tout Synfus.
 ///
-/// La liste : la table intégrée, rafraîchie depuis DofusDB au lancement puis chaque jour
-/// (`DonneesDuJeu`) quand elle a plus de `DofusDB.peremption` et au clic « Mettre à jour »
+/// La liste : la table intégrée, complétée depuis DofusDB si elle n'a jamais été téléchargée
+/// (`DofusDB.aTelecharger`) et au clic « Actualiser »
 /// (`ClassesDofusDB`) ; un échec garde ce qui est là. L'emblème : celui que
 /// l'utilisateur a posé dans le dossier, sinon celui de DofusDB, gardé dans
 /// les caches (`ImagesDofusDB`) — rien du jeu dans le bundle ni le dépôt
@@ -46,7 +46,7 @@ final class ClassesStore: ObservableObject {
 
     /// Au lancement puis chaque jour (`DonneesDuJeu`).
     func rafraichir() {
-        guard DofusDB.perimee(depuis: date, maintenant: Date()) else { return }
+        guard DofusDB.aTelecharger(date) else { return }
         Task { try? await mettreAJour() }
     }
 

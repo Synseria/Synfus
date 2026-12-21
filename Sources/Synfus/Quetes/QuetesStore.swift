@@ -45,7 +45,7 @@ final class QuetesStore: ObservableObject {
     func preparer() {
         guard preparation == nil, !chargement else { return }
         let lire = !lues
-        guard lire || DofusDB.perimee(depuis: quetes?.date, maintenant: Date()) else { return }
+        guard lire || DofusDB.aTelecharger(quetes?.date) else { return }
         lues = true
         let langue = L10n.courante.langue
         preparation = Task {
@@ -58,7 +58,7 @@ final class QuetesStore: ObservableObject {
                 chargement = false
                 if let gardees { publier(gardees) }
             }
-            if DofusDB.perimee(depuis: quetes?.date, maintenant: Date()) { try? await mettreAJour() }
+            if DofusDB.aTelecharger(quetes?.date) { try? await mettreAJour() }
             preparation = nil
         }
     }

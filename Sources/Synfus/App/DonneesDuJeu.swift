@@ -2,8 +2,9 @@ import Foundation
 
 /// Les données du jeu tirées de DofusDB — carte, cartes intérieures, quêtes,
 /// classes, indices de chasse — relues au lancement par leurs stores, puis revues chaque jour :
-/// chacune se redemande si elle a passé `DofusDB.peremption`. Sans ce tour,
-/// un Synfus jamais relancé garderait des données de plusieurs mois.
+/// seule une donnée encore jamais téléchargée (un échec réseau au lancement) se demande
+/// (`DofusDB.aTelecharger`). Les renouveler est le geste de l'utilisateur : « Actualiser »,
+/// ou « Vider les caches » (`CachesDofusDB`).
 @MainActor
 enum DonneesDuJeu {
     private static var minuterie: Timer?
@@ -30,10 +31,11 @@ enum DonneesDuJeu {
     /// l'état de la donnée (`echec`), montré par sa section.
     static func actualiser() async {
         async let carte: Void = { try? await CarteStore.shared.mettreAJour() }()
+        async let interieurs: Void = CarteStore.shared.mettreAJourInterieurs()
         async let quetes: Void = { try? await QuetesStore.shared.mettreAJour() }()
         async let classes: Void = { try? await ClassesStore.shared.mettreAJour() }()
         async let indices: Void = ChasseModele.shared.chargerIndices(forcer: true)
-        _ = await (carte, quetes, classes, indices)
+        _ = await (carte, interieurs, quetes, classes, indices)
     }
 
     private static func rafraichir() {

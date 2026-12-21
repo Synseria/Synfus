@@ -364,11 +364,20 @@ final class ForgemagieModele: ObservableObject {
 
     // MARK: - Lecture
 
+    /**
+     * Oubli du catalogue en mémoire (« Vider les caches ») - Redemandé à la prochaine lecture
+     */
+    func oublierCatalogue() {
+        //Catalogue vide, nouvel essai permis tout de suite
+        catalogue = nil
+        dernierEssai = .distantPast
+    }
+
     private func chargerCatalogue() {
         guard catalogue == nil, telechargement == nil else { return }
         let gardees = CatalogueFMDofusDB.gardees()
         if let gardees { catalogue = gardees.catalogue }
-        guard DofusDB.perimee(depuis: gardees?.date, maintenant: Date()) || gardees?.aCompleter == true,
+        guard DofusDB.aTelecharger(gardees?.date) || gardees?.aCompleter == true,
               Date().timeIntervalSince(dernierEssai) >= Self.delaiNouvelEssai else { return }
         dernierEssai = Date()
         telechargement = Task {

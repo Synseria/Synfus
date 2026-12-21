@@ -10,7 +10,7 @@ user-invocable: false
 
 - **Une règle, deux données** : `DofusClass.integrees` (19 classes : identifiant DofusDB, noms
   fr/en/es, couleur) est la reconnaissance hors ligne et la seule source des couleurs ;
-  `ClassesDofusDB` télécharge `breeds` (au démarrage si plus de 30 jours, ou « Actualiser » de Général ▸ Avancé),
+  `ClassesDofusDB` télécharge `breeds` (au démarrage si elle manque, ou « Actualiser » de Général ▸ Avancé),
   le garde dans `Application Support/Synfus/Classes.json` (format versionné) et
   `ClassesDofusDB.catalogue` fusionne — c'est le seul endroit qui combine les deux.
 - Fusion par **identifiant DofusDB** : une classe connue garde sa **clé** (nom de fichier des

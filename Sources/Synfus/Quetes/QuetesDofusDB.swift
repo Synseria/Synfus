@@ -166,7 +166,7 @@ enum QuetesDofusDB {
     }
 
     /// `~/Library/Application Support/Synfus/Quetes.json`
-    private static var fichier: URL {
+    static var fichier: URL {
         Ressources.dossierUtilisateur.appending(path: "Quetes.json", directoryHint: .notDirectory)
     }
 
