@@ -129,6 +129,22 @@ struct PlateauCombatTests {
         #expect(PlateauCombat.casesSousLeTrajet([], grille: g).isEmpty)
     }
 
+    @Test("La période des cases est un pic, jamais le bord de la plage cherchée")
+    func picDesScores() {
+        // Mesuré en plein écran (période 21 à 130 px) : la pente du décalage nul
+        // part du bord à 0,277, les cases font un pic moindre à 62 (0,216).
+        let pente = (21...61).map { 0.277 - Double($0 - 21) * 0.0058 }
+        let scores = pente + [0.216, 0.213, 0.202, 0.190, 0.177, 0.158] + (68...130).map { 0.135 - Double($0 - 68) * 0.006 }
+        #expect(PlateauCombat.pic(scores).map { 21 + $0 } == 62)
+        // Le plus haut des pics, pas le premier.
+        #expect(PlateauCombat.pic([0.1, 0.2, 0.1, 0.05, 0.4, 0.3]) == 4)
+        // Un palier compte pour un pic ; une pente seule n'en a aucun.
+        #expect(PlateauCombat.pic([0.1, 0.3, 0.3, 0.2]) == 2)
+        #expect(PlateauCombat.pic([0.5, 0.4, 0.3, 0.2]) == nil)
+        #expect(PlateauCombat.pic([0.1, 0.2, 0.3, 0.4]) == nil)
+        #expect(PlateauCombat.pic([0.3, 0.2]) == nil)
+    }
+
     @Test("Sans damier, pas de grille")
     func sansDamier() {
         let uni = ImageRVB(width: 300, height: 200, pixels: [UInt8](repeating: 128, count: 300 * 200 * 4))

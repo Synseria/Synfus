@@ -48,7 +48,8 @@ Synfus lit l'écran et affiche ; viser et lancer restent au joueur (CGU : aucun 
   case. Ils ne se chevauchent jamais. Diagnostic ▸ Visée ▸ Relevés donne le coût de la capture
   et du calcul, la fréquence et le délai du pivot. La grille se vérifie en début de tour et
   quand le sort bleuit le plateau, par la périodicité des joints (énergie des
-  bords projetée sur `x + 2y` et `2y − x`, autocorrélation, repli lissé sur la portée de la mesure —
+  bords projetée sur `x + 2y` et `2y − x`, autocorrélation — son plus haut pic, jamais un bord de la
+  plage (`PlateauCombat.pic` : sur un cadre doux, la pente du décalage nul l'emporte sinon) —, repli lissé sur la portée de la mesure —
   un joint répond par deux pics ; demi-période vérifiée). Une grille qui coïncide avec celle en place
   (`GrilleIso.coincide` : l'origine retrouvée tombe sur une autre case) la laisse, pivots compris ;
   une autre la remplace et oublie les pivots. Le fond sans sort est alors remesuré sur cette

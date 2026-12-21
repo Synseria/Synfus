@@ -139,13 +139,9 @@ enum PlateauCombat {
         let p1 = centrer(profil1, fenetre: pMax * 2), p2 = centrer(profil2, fenetre: pMax * 2)
         let energie = autocorrelation(p1, 0) + autocorrelation(p2, 0)
         guard energie > 0 else { return nil }
-        var meilleure = (periode: 0, score: -Double.infinity)
-        for periode in pMin...pMax {
-            let score = (autocorrelation(p1, periode) + autocorrelation(p2, periode)) / energie
-            if score > meilleure.score { meilleure = (periode, score) }
-        }
-        guard meilleure.score >= scoreMin else { return nil }
-        var periodeFine = affiner(p1, p2, autour: meilleure.periode)
+        let scores = (pMin...pMax).map { (autocorrelation(p1, $0) + autocorrelation(p2, $0)) / energie }
+        guard let rang = pic(scores), scores[rang] >= scoreMin else { return nil }
+        var periodeFine = affiner(p1, p2, autour: pMin + rang)
         guard var phase1 = phase(p1, periode: periodeFine), var phase2 = phase(p2, periode: periodeFine) else { return nil }
         // Des joints faibles (mode normal, cases beiges) laissent gagner deux
         // cases pour une : s'il y a un joint, même moindre, au milieu de la
@@ -160,6 +156,18 @@ enum PlateauCombat {
         // Les bords sont aux demi-cases : un centre est à une demi-période d'eux.
         let t1 = phase1 + periodeFine / 2, t2 = phase2 + periodeFine / 2 - Double(w)
         return Grille(a: periodeFine / 2, centre: CGPoint(x: (t1 - t2) / 2, y: (t1 + t2) / 4))
+    }
+
+    /// Le rang du plus haut pic des scores d'autocorrélation, une période par
+    /// rang ; `nil` sans pic. Jamais un bord de la plage : des scores qui
+    /// décroissent depuis la plus petite période cherchée ne sont que la pente
+    /// du décalage nul (image douce, petit plateau sur un décor chargé), pas
+    /// une périodicité.
+    static func pic(_ scores: [Double]) -> Int? {
+        guard scores.count >= 3 else { return nil }
+        return (1..<(scores.count - 1))
+            .filter { scores[$0] >= scores[$0 - 1] && scores[$0] > scores[$0 + 1] }
+            .max { scores[$0] < scores[$1] }
     }
 
     /// Le profil moins sa moyenne glissante : seule la périodicité reste.
