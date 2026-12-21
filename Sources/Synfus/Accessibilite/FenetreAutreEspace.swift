@@ -36,14 +36,26 @@ enum FenetreAutreEspace {
     /// processus s'en va, l'élément d'une fenêtre disparue échoue et relance la recherche.
     private static var reconnues: [pid_t: (source: AXUIElement, fenetre: AXUIElement)] = [:]
 
+    /** Une levée demandée : son client, son essai, son geste **/
+    private struct Levee {
+        let client: DofusClient
+        let essai: Int
+        let geste: Int
+        /** App devant avant le geste, pour la vérification qui suit la levée **/
+        let devantAvant: pid_t?
+    }
+    /** Levées : une à la fois, hors du fil principal ; la dernière demande attend **/
+    private static var levees = UneALaFois<Levee>()
+
     private static func connue(pour client: DofusClient) -> AXUIElement? {
         guard let reconnue = reconnues[client.pid], CFEqual(reconnue.source, client.axWindow.element)
         else { return nil }
         return reconnue.fenetre
     }
 
-    /// Après une demande, le temps de laisser macOS changer d'espace avant de vérifier.
-    private static let delaiDeVerification: TimeInterval = 0.7
+    /// Après une demande, le temps de laisser macOS changer d'espace avant de vérifier : son
+    /// animation dure environ 0,75 s, une vérification plus tôt relancerait une bascule en cours.
+    private static let delaiDeVerification: TimeInterval = 1.2
     /// Tentatives au plus pour une bascule : la première, puis deux reprises.
     private static let essaisMax = 3
 
@@ -88,8 +100,8 @@ enum FenetreAutreEspace {
     }
 
     /// Suit la bascule vers `client`, dont l'activation vient d'être demandée (geste `geste`) :
-    /// `AXRaise` 50 ms plus tard si sa fenêtre n'était pas affichée (`raiseDabord`), puis, dans tous
-    /// les cas, une vérification `delaiDeVerification` après. macOS annule parfois la bascule : une
+    /// `AXRaise` 50 ms plus tard si sa fenêtre n'était pas affichée (`raiseDabord`), puis une
+    /// vérification `delaiDeVerification` après la fin de la levée (sans levée, après la demande). macOS annule parfois la bascule : une
     /// demande faite pendant l'animation d'un changement d'espace est reprise, à la fin de
     /// l'animation, par l'app de l'espace d'arrivée — c'est la bascule ratée « une fois par tour »
     /// en enchaînant. La vérification relance alors activation puis `AXRaise`, jusqu'à `essaisMax`
@@ -97,59 +109,130 @@ enum FenetreAutreEspace {
     /// affichée, et que l'app devant est la cible ou celle d'avant le geste (le retour en arrière de
     /// macOS). Une troisième app : l'utilisateur est allé ailleurs, on ne s'en mêle pas.
     static func suivre(_ client: DofusClient, geste: Int, devantAvant: pid_t?, raiseDabord: Bool, essai: Int = 1) {
-        let pid = client.pid
-        if raiseDabord {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                MainActor.assumeIsolated {
-                    guard geste == self.geste else { return }
-                    amener(client, essai: essai)
-                }
+        //Vérification sans levée, comptée depuis la demande
+        guard raiseDabord else {
+            //Vérification si un essai reste
+            if essai < essaisMax { verifier(client, geste: geste, devantAvant: devantAvant, essai: essai) }
+            return
+        }
+
+        //Levée 50 ms plus tard, suivie de sa vérification
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+            MainActor.assumeIsolated {
+                //Abandon si un autre geste a suivi
+                guard geste == self.geste else { return }
+
+                //Demande de levée
+                demander(Levee(client: client, essai: essai, geste: geste, devantAvant: devantAvant))
             }
         }
-        guard essai < essaisMax else { return }
+    }
+
+    /**
+     * Vérification d'une bascule `delaiDeVerification` plus tard - Nouvel essai si l'espace du
+     * client n'est pas affiché
+     */
+    private static func verifier(_ client: DofusClient, geste: Int, devantAvant: pid_t?, essai: Int) {
+        //Vérification différée
         DispatchQueue.main.asyncAfter(deadline: .now() + delaiDeVerification) {
             MainActor.assumeIsolated {
-                guard geste == self.geste, !estAffichee(pid: pid) else { return }
+                //Abandon si un autre geste a suivi
+                guard geste == self.geste else { return }
+
+                //Arrêt si l'espace est affiché, ou si l'utilisateur est allé sur une troisième app
+                let pid = client.pid
                 let devant = NSWorkspace.shared.frontmostApplication?.processIdentifier
-                guard devant == pid || devant == devantAvant else { return }
+                guard !estAffichee(pid: pid), devant == pid || devant == devantAvant else { return }
+
+                //Log
                 journal.notice("pid \(pid, privacy: .public) : espace non affiché après l'essai \(essai, privacy: .public), nouvel essai")
+
+                //Nouvel essai : activation puis levée
                 NSRunningApplication(processIdentifier: pid)?.activate()
                 suivre(client, geste: geste, devantAvant: devantAvant, raiseDabord: true, essai: essai + 1)
             }
         }
     }
 
-    /// Met devant la fenêtre de `client` (activation déjà demandée), sans vérification ni reprise.
-    static func amener(_ client: DofusClient, essai: Int = 1) {
-        let pid = client.pid
-        // Chemin court : la fenêtre déjà reconnue, sans relire son rôle.
-        if let connue = connue(pour: client) {
-            let resultat = raise(connue)
-            if resultat == .success {
-                journal.notice("pid \(pid, privacy: .public) essai \(essai, privacy: .public) : AXRaise → 0")
-                return
-            }
-            if resultat == .cannotComplete {
-                // Le client ne répond pas : pas de repli qui coûterait d'autres bornes ;
-                // la vérification de `suivre` retentera.
-                journal.notice("pid \(pid, privacy: .public) essai \(essai, privacy: .public) : le client ne répond pas")
-                return
-            }
-            reconnues[pid] = nil
-        }
-        guard let fenetre = fenetre(de: client) else {
-            journal.notice("pid \(pid, privacy: .public) essai \(essai, privacy: .public) : fenêtre de jeu introuvable")
-            return
-        }
-        let resultat = raise(fenetre)
-        journal.notice("pid \(pid, privacy: .public) essai \(essai, privacy: .public) : AXRaise → \(resultat.rawValue, privacy: .public)")
+    /**
+     * Demande d'une levée - Lancée tout de suite, ou après celle en cours
+     * - Vers un autre espace, le client ne répond qu'à la fin de l'animation (jusqu'à 0,9 s) : la
+     *   levée se fait hors du fil principal, sinon la barre et les raccourcis attendraient avec
+     *   elle. Une demande faite pendant une levée attend sa fin ; seule la dernière est gardée.
+     */
+    private static func demander(_ levee: Levee) {
+        //Lancement si aucune levée n'est en cours
+        if let aLancer = levees.demander(levee) { lever(aLancer, rechercherSiEchec: true) }
     }
 
-    // MARK: - Mécanique
+    /**
+     * Fin d'une levée - Lancement de la demande en attente, si son geste est toujours le dernier
+     */
+    private static func terminerLevee() {
+        //Parcours des demandes en attente jusqu'à une du dernier geste
+        while let suivante = levees.terminer() {
+            //Lancement de la demande toujours d'actualité
+            if suivante.geste == geste { lever(suivante, rechercherSiEchec: true); return }
+        }
+    }
 
-    /// `AXMain` puis `AXRaise` ; un client qui ne répond pas au premier n'est pas relancé pour le second.
-    private static func raise(_ element: AXUIElement) -> AXError {
-        let fenetre = AXHandle(element)
+    /**
+     * Levée de la fenêtre de jeu hors du fil principal - Puis sa vérification, et la levée suivante
+     * - La fenêtre déjà reconnue est levée sans relire son rôle ; si elle n'est plus valable, elle
+     *   est recherchée une fois (`rechercherSiEchec`). Un client qui ne répond pas
+     *   (`cannotComplete`) n'a pas de repli qui coûterait d'autres bornes : la vérification retentera.
+     */
+    private static func lever(_ levee: Levee, rechercherSiEchec: Bool) {
+        //Fenêtre à lever : la reconnue, sinon retrouvée
+        let client = levee.client
+        let connue = rechercherSiEchec ? connue(pour: client) : nil
+        guard let fenetre = connue ?? fenetre(de: client) else {
+            //Log
+            journal.notice("pid \(client.pid, privacy: .public) essai \(levee.essai, privacy: .public) : fenêtre de jeu introuvable")
+
+            //Vérification quand même : elle réactive et retente si l'espace ne s'affiche pas
+            if levee.geste == geste, levee.essai < essaisMax {
+                verifier(client, geste: levee.geste, devantAvant: levee.devantAvant, essai: levee.essai)
+            }
+
+            //Levée suivante
+            terminerLevee()
+            return
+        }
+
+        //Appel au client hors du fil principal, suite sur main
+        let poignee = AXHandle(fenetre)
+        Task {
+            //Levée
+            let resultat = await Task.detached(priority: .userInitiated) { raise(poignee) }.value
+
+            //Log
+            journal.notice("pid \(client.pid, privacy: .public) essai \(levee.essai, privacy: .public) : AXRaise → \(resultat.rawValue, privacy: .public)")
+
+            //Recherche de la fenêtre si l'élément reconnu n'est plus valable, sauf si un autre geste a suivi
+            let actuelle = levee.geste == geste
+            if connue != nil, resultat != .success, resultat != .cannotComplete, actuelle, levees.enAttente == nil {
+                //Oubli de la fenêtre reconnue et levée de la fenêtre retrouvée
+                reconnues[client.pid] = nil
+                lever(levee, rechercherSiEchec: false)
+                return
+            }
+
+            //Vérification comptée depuis la fin de la levée
+            if actuelle, levee.essai < essaisMax {
+                verifier(client, geste: levee.geste, devantAvant: levee.devantAvant, essai: levee.essai)
+            }
+
+            //Levée suivante
+            terminerLevee()
+        }
+    }
+
+    /**
+     * `AXMain` puis `AXRaise` - Un client qui ne répond pas au premier n'est pas relancé pour le second
+     */
+    nonisolated private static func raise(_ fenetre: AXHandle) -> AXError {
+        //Fenêtre principale, puis devant
         let principal = AccessibilityReader.set(fenetre, kAXMainAttribute, kCFBooleanTrue)
         if principal == .cannotComplete { return principal }
         return AccessibilityReader.perform(fenetre, action: kAXRaiseAction)
