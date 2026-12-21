@@ -39,11 +39,12 @@ dès qu'une icône est montée sans conclure (`BounceDetector.suspect`, `cadence
   d'`alerting`, à chaque mouvement du Dock. Chaînes recomposées seulement si le relevé change.
 - Le minuteur ne tourne que s'il y a un perso et que l'action n'est pas « Ignorer »
   (`AttentionAction.veilleLeDock`) ; désarmé, le détecteur repart de zéro.
+  Questions au Dock bornées à 0,25 s ; un relevé vide alors que des clients vivent est ignoré.
 
 ## Appariement — une hypothèse, exposée au Diagnostic
 
-- Rang de l'icône (triée par abscisse) ↔ rang du **pid croissant**
-  (`WindowManager.liveDofusPIDs`), puis pid → perso : les icônes appartiennent à des
+- Rang de l'icône (triée par abscisse) ↔ rang par **heure de démarrage** (`proc_pidinfo` ; le pid
+  reboucle) de `WindowManager.liveDofusPIDs`, puis pid → perso : les icônes appartiennent à des
   **processus**, `clients` porte un perso par **fenêtre** — un client au login décalerait
   tout. `DockPairing` (pur, testé) ; `fiable` dit si le compte d'icônes égale celui des
   processus, sinon le Diagnostic prévient.

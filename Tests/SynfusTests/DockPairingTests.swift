@@ -24,7 +24,7 @@ struct DockPairingTests {
                        client(pid: 20, nom: "Bram"),
                        client(pid: 30, nom: "Coll")]
         let apparies = DockPairing.apparier(nombreIcones: 3, pidsVivants: [10, 20, 30],
-                                            clients: clients)
+                                            clients: clients, lancements: [:])
         #expect(apparies.map { $0?.name } == ["Amarine", "Bram", "Coll"])
         #expect(DockPairing.fiable(nombreIcones: 3, pidsVivants: [10, 20, 30]))
     }
@@ -35,7 +35,7 @@ struct DockPairingTests {
         // pourtant une icône, à sa place dans l'ordre de lancement.
         let clients = [client(pid: 10, nom: "Amarine"), client(pid: 30, nom: "Coll")]
         let apparies = DockPairing.apparier(nombreIcones: 3, pidsVivants: [10, 20, 30],
-                                            clients: clients)
+                                            clients: clients, lancements: [:])
         #expect(apparies.map { $0?.name } == ["Amarine", nil, "Coll"])
     }
 
@@ -45,7 +45,7 @@ struct DockPairingTests {
                        client(pid: 10, nom: "Amarine (2)", index: 1),
                        client(pid: 20, nom: "Bram")]
         let apparies = DockPairing.apparier(nombreIcones: 2, pidsVivants: [10, 20],
-                                            clients: clients)
+                                            clients: clients, lancements: [:])
         #expect(apparies.map { $0?.name } == ["Amarine", "Bram"])
     }
 
@@ -55,8 +55,22 @@ struct DockPairingTests {
         // le pid qui fait foi côté Dock.
         let clients = [client(pid: 30, nom: "Coll"), client(pid: 10, nom: "Amarine")]
         let apparies = DockPairing.apparier(nombreIcones: 2, pidsVivants: [10, 30],
-                                            clients: clients)
+                                            clients: clients, lancements: [:])
         #expect(apparies.map { $0?.name } == ["Amarine", "Coll"])
+    }
+
+    @Test("L'heure de lancement fait foi : un client relancé avec un plus petit pid reste à droite")
+    func ordreDeLancement() {
+        // Le compteur de pid a rebouclé : relancé en dernier, Coll reçoit le pid 5, mais
+        // son icône s'ajoute à droite du Dock, comme son lancement.
+        let clients = [client(pid: 10, nom: "Amarine"), client(pid: 20, nom: "Bram"), client(pid: 5, nom: "Coll")]
+        let lancements: [pid_t: TimeInterval] = [10: 100, 20: 200, 5: 900]
+        let apparies = DockPairing.apparier(nombreIcones: 3, pidsVivants: [5, 10, 20],
+                                            clients: clients, lancements: lancements)
+        #expect(apparies.map { $0?.name } == ["Amarine", "Bram", "Coll"])
+        // Sans heure connue, un pid passe après les autres.
+        #expect(DockPairing.pids(nombreIcones: 3, pidsVivants: [5, 10, 20], lancements: [10: 100, 20: 200])
+                == [10, 20, 5])
     }
 
     @Test("Plus d'icônes que de processus : l'appariement se dit douteux")
@@ -64,12 +78,12 @@ struct DockPairingTests {
         #expect(!DockPairing.fiable(nombreIcones: 4, pidsVivants: [10, 20, 30]))
         #expect(!DockPairing.fiable(nombreIcones: 2, pidsVivants: [10, 20, 30]))
         let apparies = DockPairing.apparier(nombreIcones: 4, pidsVivants: [10],
-                                            clients: [client(pid: 10, nom: "Amarine")])
+                                            clients: [client(pid: 10, nom: "Amarine")], lancements: [:])
         #expect(apparies.map { $0?.name } == ["Amarine", nil, nil, nil])
     }
 
     @Test("Sans icône, rien")
     func sansIcone() {
-        #expect(DockPairing.apparier(nombreIcones: 0, pidsVivants: [10], clients: []).isEmpty)
+        #expect(DockPairing.apparier(nombreIcones: 0, pidsVivants: [10], clients: [], lancements: [:]).isEmpty)
     }
 }

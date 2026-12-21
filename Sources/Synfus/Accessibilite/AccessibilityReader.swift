@@ -242,6 +242,16 @@ enum DofusProcesses {
         isDofusBundle(app.bundleIdentifier) && SignatureAnkama.verifie(app)
     }
 
+    /// L'heure de démarrage d'un processus, lue au noyau : `NSRunningApplication.launchDate` est
+    /// vide pour les clients lancés par le launcher Ankama, qui ne passent pas par LaunchServices.
+    /// `nil` pour un processus disparu.
+    nonisolated static func demarrage(_ pid: pid_t) -> TimeInterval? {
+        var info = proc_bsdinfo()
+        let taille = Int32(MemoryLayout<proc_bsdinfo>.size)
+        guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, taille) == taille else { return nil }
+        return Double(info.pbi_start_tvsec) + Double(info.pbi_start_tvusec) / 1_000_000
+    }
+
     /// Même verdict, depuis les deux valeurs qu'une notification laisse passer.
     @MainActor static func estUnClient(pid: pid_t, bundleID: String?) -> Bool {
         guard isDofusBundle(bundleID),
@@ -257,7 +267,7 @@ enum DofusProcesses {
 /// un certificat Developer ID d'Apple dont la feuille porte cette équipe : un
 /// processus non signé, ad hoc ou signé par un tiers n'est pas un client.
 ///
-/// Le verdict est gardé par processus (pid + date de lancement, contre la
+/// Le verdict est gardé par processus (pid + heure de démarrage, contre la
 /// réutilisation d'un pid) : la vérification touche l'exécutable sur disque,
 /// elle ne se refait pas à chaque tour de timer.
 @MainActor enum SignatureAnkama {
@@ -274,13 +284,13 @@ enum DofusProcesses {
 
     private struct Cle: Hashable {
         let pid: pid_t
-        let lancement: Date?
+        let demarrage: TimeInterval?
     }
 
     private static var verdicts: [Cle: Bool] = [:]
 
     static func verifie(_ app: NSRunningApplication) -> Bool {
-        let cle = Cle(pid: app.processIdentifier, lancement: app.launchDate)
+        let cle = Cle(pid: app.processIdentifier, demarrage: DofusProcesses.demarrage(app.processIdentifier))
         if let connu = verdicts[cle] { return connu }
         // Les processus terminés quittent la table : elle suit les lancés.
         if verdicts.count > 64 {

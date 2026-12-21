@@ -72,11 +72,15 @@ final class AttentionWatcher: ObservableObject {
     /// d'empiler des lectures.
     private var readInFlight = false
     private var detector = BounceDetector()
-    private var lastTrigger: [String: Date] = [:]
+    /// Le dernier déclenchement par processus : le rang d'une icône, lui, change dès qu'un
+    /// client se lance ou se ferme.
+    private var lastTrigger: [pid_t: Date] = [:]
 
     /// Un rebond dure environ une seconde et se répète tant que l'app n'est pas
     /// activée : sans ce délai de garde, un seul tour déclencherait en rafale.
     private let cooldown: TimeInterval = 4
+    /// Heure de démarrage de chaque client : l'ordre des icônes du Dock, mieux que les pid.
+    private var lancements: [pid_t: TimeInterval] = [:]
 
     private init() {}
 
@@ -161,19 +165,24 @@ final class AttentionWatcher: ObservableObject {
 
     private func ingest(_ inventory: DockInspector.Inventory, pids: Set<pid_t>) {
         let items = inventory.items
+        // Un relevé vide alors que des clients vivent est une lecture en échec : donné au
+        // détecteur, il effacerait ses repères. Ce tour est sauté.
+        if items.isEmpty, !pids.isEmpty { return }
+        retenirLancements(pids)
 
-        // Les icônes du Dock s'ajoutent dans l'ordre de lancement des apps, tout
-        // comme les pid croissent dans cet ordre : on apparie donc rang à rang.
-        // C'est une hypothèse, d'où son affichage dans l'onglet Diagnostic — et
-        // elle porte sur les **processus**, pas sur les persos : un client resté
-        // à l'écran de connexion a son icône sans avoir de perso, et zipper les
-        // deux listes décalait tous les rangs suivants (cf. `DockPairing`).
+        // Les icônes du Dock s'ajoutent dans l'ordre de lancement des apps : on
+        // les apparie rang à rang avec les processus triés par heure de démarrage
+        // (les pid, eux, rebouclent). C'est une hypothèse, d'où son affichage dans
+        // l'onglet Diagnostic — et elle porte sur les **processus**, pas sur les
+        // persos : un client resté à l'écran de connexion a son icône sans avoir
+        // de perso, et zipper les deux listes décalait tous les rangs suivants
+        // (cf. `DockPairing`).
         //
         // Ce tour de boucle passe cinq à dix fois par seconde : rien n'est republié
         // sans avoir changé, et les chaînes du Diagnostic ne sont même pas
         // recomposées tant que le relevé est numériquement le même.
-        let apparies = DockPairing.apparier(nombreIcones: items.count,
-                                            pidsVivants: pids, clients: sortedClients)
+        let apparies = DockPairing.apparier(nombreIcones: items.count, pidsVivants: pids,
+                                            clients: sortedClients, lancements: lancements)
         diagnostics.update(pairing: zip(items, apparies).map {
             AttentionDiagnostics.Pair(dock: $0.key, character: $1?.name ?? L("attention.appariement.sansPerso"))
         })
@@ -192,16 +201,14 @@ final class AttentionWatcher: ObservableObject {
             mouseInDock: isMouseOverDock(inventory)
         )
 
-        // Les clés des icônes disparues n'ont plus de délai de garde à porter :
-        // sans cette purge, `lastTrigger` grossissait à chaque relance du Dock.
-        let vivantes = Set(items.map(\.key))
-        if lastTrigger.keys.contains(where: { !vivantes.contains($0) }) {
-            lastTrigger = lastTrigger.filter { vivantes.contains($0.key) }
+        // Les processus disparus n'ont plus de délai de garde à porter.
+        if lastTrigger.keys.contains(where: { !pids.contains($0) }) {
+            lastTrigger = lastTrigger.filter { pids.contains($0.key) }
         }
 
         for rank in detector.ingest(snapshot, at: ProcessInfo.processInfo.systemUptime) where rank < items.count {
             guard let client = apparies[rank] else { continue }
-            trigger(client, action: action, key: items[rank].key)
+            trigger(client, action: action)
         }
         if let timer, timer.timeInterval != detector.cadence { arm(every: detector.cadence) }
     }
@@ -234,12 +241,24 @@ final class AttentionWatcher: ObservableObject {
         return box.contains(CGPoint(x: mouse.x, y: y))
     }
 
-    private func trigger(_ client: DofusClient, action: AttentionAction, key: String) {
-        if let last = lastTrigger[key], Date().timeIntervalSince(last) < cooldown { return }
-        lastTrigger[key] = Date()
+    /// L'heure de démarrage de chaque client, lue une fois par processus.
+    private func retenirLancements(_ pids: Set<pid_t>) {
+        if lancements.keys.contains(where: { !pids.contains($0) }) {
+            lancements = lancements.filter { pids.contains($0.key) }
+        }
+        for pid in pids where lancements[pid] == nil {
+            lancements[pid] = DofusProcesses.demarrage(pid)
+        }
+    }
+
+    private func trigger(_ client: DofusClient, action: AttentionAction) {
+        if let last = lastTrigger[client.pid], Date().timeIntervalSince(last) < cooldown { return }
 
         // Inutile de signaler le perso qu'on est déjà en train de regarder.
         guard !WindowManager.shared.isFrontmost(client) else { return }
+        // Le délai de garde ne part que d'une décision prise : un saut écarté ne masque pas le
+        // vrai tour qui suit.
+        lastTrigger[client.pid] = Date()
 
         switch action {
         case .ignore:
