@@ -30,7 +30,7 @@ enum CatalogueFMDofusDB {
     enum Echec: Error { case listeSuspecte(Int) }
 
     /// `~/Library/Application Support/Synfus/Forgemagie.json`
-    private static var fichier: URL {
+    static var fichier: URL {
         Ressources.dossierUtilisateur.appending(path: "Forgemagie.json", directoryHint: .notDirectory)
     }
 

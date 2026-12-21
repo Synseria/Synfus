@@ -126,7 +126,7 @@ struct Almanax: Codable, Equatable, Sendable {
     // MARK: - Disque
 
     /// `~/Library/Application Support/Synfus/Almanax.json` : les jours de la semaine déjà lus.
-    private static var fichier: URL {
+    static var fichier: URL {
         Ressources.dossierUtilisateur.appending(path: "Almanax.json", directoryHint: .notDirectory)
     }
 

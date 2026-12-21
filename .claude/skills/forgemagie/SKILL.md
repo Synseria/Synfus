@@ -19,7 +19,7 @@ Synfus lit l'atelier et l'affiche ; il ne pose ni ne fusionne jamais une rune (C
   (`CatalogueFM`, arrondi au millième : le flottant simple ferait dépasser 505 Vitalité du plafond).
   Poids d'une rune = puissance × poids par point ; son rang (simple, Pa, Ra) suit l'ordre des
   puissances de son effet (`GET /items?typeId=78`). Chasse et signature hors catalogue.
-  Téléchargé et gardé par `CatalogueFMDofusDB` (`Forgemagie.json`, 30 jours).
+  Téléchargé et gardé par `CatalogueFMDofusDB` (`Forgemagie.json`, gardé sans limite de temps).
 - **Effet en %** (`5% Résistance Terre`) et fixe (`5 Résistances Terre`) : deux effets. Un nom à
   égale distance de deux effets ne lit rien. Une ligne non reconnue reste montrée (`inconnues`).
 - **Malus** : une ligne en malus garde l'effet positif, à valeur négative.

@@ -49,7 +49,7 @@ final class OuTrouverStore: ObservableObject {
         demandes[sujet] = Task {
             defer { demandes[sujet] = nil }
             await relu()
-            guard DofusDB.perimee(depuis: date(sujet), maintenant: Date()) else { return }
+            guard DofusDB.aTelecharger(date(sujet)) else { return }
             enCours.insert(sujet)
             echecs.remove(sujet)
             do {
@@ -60,9 +60,7 @@ final class OuTrouverStore: ObservableObject {
                 case .objet(let id): nouveau.ranger(objet: id, try await OuTrouverDofusDB.objet(id), le: maintenant)
                 }
                 // Ce qui est arrivé pendant la demande reste ; une seule publication.
-                var fusion = cache.sous(nouveau)
-                fusion.oublier(vuesAvant: maintenant.addingTimeInterval(-CacheOuTrouver.oubli))
-                cache = fusion
+                cache = cache.sous(nouveau)
                 garder()
             } catch {
                 echecs.insert(sujet)

@@ -138,8 +138,8 @@ enum OuTrouverDofusDB {
     }
 }
 
-/// Ce que DofusDB a dit, daté : un monstre ou un objet relu dans trente jours
-/// (`DofusDB.peremption`) se redemande.
+/// Ce que DofusDB a dit, daté : un monstre ou un objet gardé ne se redemande plus
+/// (`DofusDB.aTelecharger`).
 struct CacheOuTrouver: Codable, Sendable {
     struct Entree<Valeur: Codable & Sendable>: Codable, Sendable {
         let date: Date
@@ -154,7 +154,7 @@ struct CacheOuTrouver: Codable, Sendable {
     var objets: [String: Entree<SourcesObjet>] = [:]
 
     /// `~/Library/Application Support/Synfus/OuTrouver.json`
-    private static var fichier: URL {
+    static var fichier: URL {
         Ressources.dossierUtilisateur.appending(path: "OuTrouver.json", directoryHint: .notDirectory)
     }
 
@@ -166,16 +166,6 @@ struct CacheOuTrouver: Codable, Sendable {
     }
 
     static func gardee() -> CacheOuTrouver { relire(try? Data(contentsOf: fichier)) }
-
-    /// Une fiche périmée se redemande dès qu'on la regarde : plus vieille
-    /// que deux péremptions, personne ne l'a regardée depuis. Le fichier ne
-    /// grossit plus sans fin.
-    static let oubli = 2 * DofusDB.peremption
-
-    mutating func oublier(vuesAvant limite: Date) {
-        monstres = monstres.filter { $0.value.date >= limite }
-        objets = objets.filter { $0.value.date >= limite }
-    }
 
     /// Le cache relu du disque, sous ce qui est arrivé de DofusDB pendant la
     /// lecture : la plus récente de deux entrées l'emporte.

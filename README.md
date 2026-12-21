@@ -84,8 +84,8 @@ le jeu rattache à la zone visée — celui des Koalaks, pas celui de Sidimote, 
 d'oiseau mais derrière la montagne. Au raccourci, ou tout seul à chaque copie.
 
 - Chaque zaap s'active ou se désactive (ceux que tu n'as pas encore), et s'étiquette.
-- La carte du jeu vient de [DofusDB](https://dofusdb.fr), intégrée à Synfus et rafraîchie tous
-  les 30 jours.
+- La carte du jeu vient de [DofusDB](https://dofusdb.fr), intégrée à Synfus et gardée sur
+  ton Mac : « Actualiser » la retélécharge après une mise à jour du jeu.
 
 <div align="center">
 <img src="docs/screenshots/reglages-zaaps.png" alt="L'onglet Zaaps" width="720">

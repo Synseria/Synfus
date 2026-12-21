@@ -32,7 +32,7 @@ enum ChasseDofusDB {
     static let minimumPlausible = 50
 
     /// `~/Library/Application Support/Synfus/IndicesChasse.json`
-    private static var fichier: URL {
+    static var fichier: URL {
         Ressources.dossierUtilisateur.appending(path: "IndicesChasse.json", directoryHint: .notDirectory)
     }
 
@@ -46,13 +46,13 @@ enum ChasseDofusDB {
         try JSONEncoder().encode(releve).write(to: fichier, options: .atomic)
     }
 
-    /// La liste du disque si elle est fraîche (et que l'on ne `force` pas) ;
+    /// La liste du disque s'il y en a une (et que l'on ne `force` pas) ;
     /// sinon téléchargée et gardée. Un échec rend la liste du disque, aussi
     /// vieille soit-elle, et ne lève que s'il n'y en a aucune — ou si l'on
     /// `force`, pour dire pourquoi.
     static func indices(forcer: Bool = false, maintenant: Date = Date()) async throws -> Releve {
         let garde = lire()
-        if let garde, !forcer, !DofusDB.perimee(depuis: garde.date, maintenant: maintenant) { return garde }
+        if let garde, !forcer, !DofusDB.aTelecharger(garde.date) { return garde }
         do {
             let releve = Releve(date: maintenant, indices: try await telechargerIndices())
             try? ecrire(releve)
@@ -79,7 +79,7 @@ enum ChasseDofusDB {
         var rayons: [String: [EtapeChasse.Carte]]
     }
 
-    private static var fichierRayons: URL {
+    static var fichierRayons: URL {
         Ressources.dossierUtilisateur.appending(path: "RayonsChasse.json", directoryHint: .notDirectory)
     }
 
@@ -94,11 +94,11 @@ enum ChasseDofusDB {
     }
 
     /// Les cartes de `direction` qui portent des indices, jusqu'à la portée :
-    /// le cache disque s'il est frais, sinon la requête DofusDB, remise en cache.
+    /// le cache disque s'il le connaît, sinon la requête DofusDB, remise en cache.
     static func cartes(depuis x: Int, _ y: Int, direction: Direction, maintenant: Date = Date()) async throws -> [EtapeChasse.Carte] {
         let cle = "\(x),\(y),\(direction.rawValue)"
         let garde = lireRayons()
-        if let garde, !DofusDB.perimee(depuis: garde.date, maintenant: maintenant), let rayon = garde.rayons[cle] {
+        if let rayon = garde?.rayons[cle] {
             return rayon
         }
         let page: DofusDB.Page<EtapeChasse.Carte> = try await DofusDB.page("treasure-hunt", [
@@ -108,7 +108,6 @@ enum ChasseDofusDB {
             URLQueryItem(name: "$limit", value: "\(DofusDB.parPage)"),
         ])
         var cache = garde ?? CacheRayons(date: maintenant, rayons: [:])
-        if DofusDB.perimee(depuis: cache.date, maintenant: maintenant) { cache = CacheRayons(date: maintenant, rayons: [:]) }
         cache.rayons[cle] = page.data
         try? ecrire(cache)
         return page.data

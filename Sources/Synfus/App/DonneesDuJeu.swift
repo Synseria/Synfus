@@ -2,8 +2,9 @@ import Foundation
 
 /// Les données du jeu tirées de DofusDB — carte, cartes intérieures, quêtes,
 /// classes, indices de chasse — relues au lancement par leurs stores, puis revues chaque jour :
-/// chacune se redemande si elle a passé `DofusDB.peremption`. Sans ce tour,
-/// un Synfus jamais relancé garderait des données de plusieurs mois.
+/// seule une donnée encore jamais téléchargée (un échec réseau au lancement) se demande
+/// (`DofusDB.aTelecharger`). Les renouveler est le geste de l'utilisateur : « Actualiser »,
+/// ou « Vider les caches » (`CachesDofusDB`).
 @MainActor
 enum DonneesDuJeu {
     private static var minuterie: Timer?

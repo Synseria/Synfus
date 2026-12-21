@@ -2,7 +2,7 @@ import Foundation
 
 /// L'API publique de DofusDB, la seule source réseau de Synfus : carte,
 /// quêtes, indices de chasse, classes et almanax en viennent. Une requête, la pagination et la
-/// péremption des listes gardées, écrites une fois.
+/// règle de téléchargement des listes gardées, écrites une fois.
 enum DofusDB {
     struct Page<Element: Decodable>: Decodable {
         let total: Int
@@ -20,9 +20,6 @@ enum DofusDB {
         }
     }
 
-    /// Les listes du jeu — zaaps, indices — changent aux mises à jour, quelques
-    /// fois par an.
-    static let peremption: TimeInterval = 30 * 24 * 3600
     /// Le plafond de page de l'API.
     static let parPage = 50
     private static let api = URL(string: "https://api.dofusdb.fr")!
@@ -63,10 +60,14 @@ enum DofusDB {
         URL(string: "https://dofusdb.fr/icons/characteristics")!.appending(path: "\(asset).png")
     }
 
-    /// Jamais téléchargée (`nil`), ou trop vieille.
-    static func perimee(depuis date: Date?, maintenant: Date) -> Bool {
-        guard let date else { return true }
-        return maintenant.timeIntervalSince(date) > peremption
+    /**
+     * Donnée à télécharger - Seulement si elle ne l'a jamais été
+     * - Une donnée gardée ne se redemande jamais d'elle-même : « Actualiser » et « Vider les
+     *   caches » (Général ▸ Avancé) sont les seuls gestes qui la renouvellent.
+     */
+    static func aTelecharger(_ date: Date?) -> Bool {
+        //Retour : absente du disque
+        date == nil
     }
 
     /// Une liste lue hors du fil principal ne remplace que plus vieille

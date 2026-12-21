@@ -35,7 +35,7 @@ enum ClassesDofusDB {
     }
 
     /// `~/Library/Application Support/Synfus/Classes.json`
-    private static var fichier: URL {
+    static var fichier: URL {
         Ressources.dossierUtilisateur.appending(path: "Classes.json", directoryHint: .notDirectory)
     }
 

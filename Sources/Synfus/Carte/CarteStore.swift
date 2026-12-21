@@ -11,8 +11,8 @@ enum EtatCarte: Equatable, Sendable {
 }
 
 /// La carte en vigueur, pour tout Synfus : zaaps, palette. Lue du disque au
-/// démarrage, rafraîchie depuis DofusDB quand elle a plus de
-/// `DofusDB.peremption`, et au clic « Mettre à jour » ; un échec garde la
+/// démarrage, téléchargée depuis DofusDB si elle manque (`DofusDB.aTelecharger`)
+/// et au clic « Actualiser » ; un échec garde la
 /// carte en place. Décodage, écriture et index se font hors du fil principal :
 /// vide le temps de la lecture, la carte n'y arrive que prête.
 @MainActor
@@ -30,7 +30,7 @@ final class CarteStore: ObservableObject {
     var reseau: ReseauSousZones { indexee.reseau }
     var reperes: ReperesCarte { indexee.reperes }
     /// Les cartes intérieures, à part de la carte : relues du disque,
-    /// redemandées comme elle tous les `DofusDB.peremption`.
+    /// téléchargées comme elle si elles manquent.
     @Published private(set) var interieurs = CartesInterieures.vide
 
     private init() {}
@@ -48,14 +48,14 @@ final class CarteStore: ObservableObject {
         }
     }
 
-    /// Chaque jour (`DonneesDuJeu`) : ce qui a passé `DofusDB.peremption` se redemande.
+    /// Chaque jour (`DonneesDuJeu`) : ce qui manque encore se demande.
     func rafraichir() {
         Task { await rafraichirCarte() }
         Task { await rafraichirInterieurs() }
     }
 
     private func rafraichirCarte() async {
-        guard DofusDB.perimee(depuis: carte.date, maintenant: Date()) else { return }
+        guard DofusDB.aTelecharger(carte.date) else { return }
         try? await mettreAJour()
     }
 
@@ -66,7 +66,7 @@ final class CarteStore: ObservableObject {
     }
 
     private func rafraichirInterieurs() async {
-        guard DofusDB.perimee(depuis: interieurs.date, maintenant: Date()) else { return }
+        guard DofusDB.aTelecharger(interieurs.date) else { return }
         await mettreAJourInterieurs()
     }
 
