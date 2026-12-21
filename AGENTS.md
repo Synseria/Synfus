@@ -75,7 +75,9 @@ SYNFUS_CAPTURE=~/Library/Logs/Synfus/captures/x.png sh test.sh RealCapture   # O
 - **Identité TCC** : `signature.sh` choisit Developer ID, puis Apple Development de l'équipe
   `339WUY8TXY`, puis tout autre Apple Development, puis ad hoc (CI et toute distribution). Changer d'identité ou de `BUNDLE_ID`
   (`fr.synseria.Synfus`) fait réautoriser Accessibilité et enregistrement de l'écran ; le
-  `BUNDLE_ID` nomme aussi le fichier de préférences.
+  `BUNDLE_ID` nomme aussi le fichier de préférences. Signature en **runtime durci** (bibliothèque
+  injectée refusée), sans entitlement : JIT, variable `DYLD_*`, bibliothèque hors du système ou
+  Apple Event soumis à l'Automatisation en demanderaient un (le Quit de `terminate()`, non).
 - **Tests sur la logique pure** : chaque décision testable a son fichier pur (`WindowTitle`,
   `ClientMemory`, `LayoutComputer`, `BounceDetector`, `FreezeStrikes`…). AX, Dock et AppKit se
   vérifient par un lancement réel (`sh run.sh --install --start`) et l'onglet Diagnostic.

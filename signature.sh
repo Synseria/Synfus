@@ -44,7 +44,11 @@ else
 fi
 
 # signer <chemin> <identifiant> [--deep]
+#
+# Runtime durci : macOS refuse toute bibliothèque injectée (DYLD_INSERT_LIBRARIES…), qui
+# hériterait des autorisations Accessibilité et Enregistrement de l'écran de Synfus. Sans
+# entitlement : ni JIT, ni bibliothèque hors du système, ni Apple Event soumis à l'Automatisation.
 signer() {
     local chemin="$1" identifiant="$2"; shift 2
-    codesign --force "$@" --sign "${IDENTITE_SIGNATURE:--}" --identifier "$identifiant" "$chemin"
+    codesign --force "$@" --sign "${IDENTITE_SIGNATURE:--}" --options runtime --identifier "$identifiant" "$chemin"
 }

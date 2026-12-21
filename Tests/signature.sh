@@ -16,14 +16,16 @@ openssl() {
     if [ "$nom" = "$personnelle" ]; then echo 'OU = 339WUY8TXY, CN = Test'; else echo 'OU = AUTRE'; fi
 }
 codesign() {
-    local identite=""
+    local identite="" runtime=0
     while [ $# -gt 0 ]; do
         case "$1" in
             --sign) identite="$2"; shift ;;
+            --options) [ "$2" = runtime ] && runtime=1; shift ;;
         esac
         shift
     done
     [ "$identite" = "$attendu" ] || { echo "« $cas » : signé par « $identite », attendu « $attendu »" >&2; exit 1; }
+    [ "$runtime" = 1 ] || { echo "« $cas » : signé sans runtime durci" >&2; exit 1; }
 }
 
 verifier() (
