@@ -190,6 +190,11 @@ enum FenetreAutreEspace {
             //Log
             journal.notice("pid \(client.pid, privacy: .public) essai \(levee.essai, privacy: .public) : fenêtre de jeu introuvable")
 
+            //Vérification quand même : elle réactive et retente si l'espace ne s'affiche pas
+            if levee.geste == geste, levee.essai < essaisMax {
+                verifier(client, geste: levee.geste, devantAvant: levee.devantAvant, essai: levee.essai)
+            }
+
             //Levée suivante
             terminerLevee()
             return
