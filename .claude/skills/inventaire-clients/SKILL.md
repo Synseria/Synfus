@@ -67,8 +67,10 @@ extensions `+PremierPlan`, `+Effectif`, `+Focus`, `+Fermeture`.
   donne le clavier sans afficher son espace : `focus()` active, puis `FenetreAutreEspace` pose
   `kAXMain` + `kAXRaise` sur la fenêtre (la mémorisée si c'en est une, sinon retrouvée par son
   numéro, `_AXUIElementCreateWithRemoteToken` par `dlsym`). Décidé sur CGWindowList (affichée ou
-  non), pas sur `dormant` ; vérifié 0,7 s après et repris (3 essais) si macOS annule la bascule
-  en fin d'animation. Journal : `log show`, sous-système `fr.synseria.Synfus`, catégorie `bascule`.
+  non), pas sur `dormant`. La levée se fait **hors du fil principal**, une à la fois
+  (`UneALaFois` : la dernière demande attend) : vers un autre espace, le client ne répond qu'en
+  fin d'animation (jusqu'à 0,9 s) et la barre, les raccourcis attendaient avec lui. Vérifié 1,2 s
+  après la fin de la levée et repris (3 essais) si macOS annule la bascule en fin d'animation. Journal : `log show`, sous-système `fr.synseria.Synfus`, catégorie `bascule`.
 - `ClientMemory.withRemembered` (pur) ne ressuscite que les pids **silencieux** : un client
   revenu au login rend une fenêtre, le ressusciter montrerait un perso sorti du jeu ; et
   `consolidate` oublie sa mémoire (qui répond sans perso) — sinon il reviendrait dès qu'il se tait.
