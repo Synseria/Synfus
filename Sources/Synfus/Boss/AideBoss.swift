@@ -207,6 +207,15 @@ final class AideBoss: ObservableObject {
     var aDuNote: Bool { tour != nil || session != SessionBoss() }
 
     /// Repartir d'un panneau propre quand Synfus n'a pas lu le placement.
+    /**
+     * Relecture forcée de l'écran - Combat, vie et tchat du perso devant, et grille du Comte
+     */
+    func relireEcran() {
+        //Lectures du perso devant, puis grille de la visée
+        LecteurEcran.shared.relireDevant()
+        ViseePanel.shared.recaler()
+    }
+
     func nouveauCombat() {
         reinitialiserCombat()
         pourLePersoDevant { tours.recommencer(perso: $0) }
