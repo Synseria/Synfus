@@ -87,7 +87,7 @@ final class CarteStore: ObservableObject {
     }
 
     /// Un échec garde la liste en place ; elle se redemande au prochain rafraîchissement.
-    private func mettreAJourInterieurs() async {
+    func mettreAJourInterieurs() async {
         guard let nouveaux = try? await CartesInterieures.telecharger() else { return }
         interieurs = nouveaux
         Task.detached(priority: .utility) { try? nouveaux.garder() }

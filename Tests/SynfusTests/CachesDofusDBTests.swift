@@ -22,4 +22,13 @@ struct CachesDofusDBTests {
         #expect(!CachesDofusDB.sousUneRacine(URL(fileURLWithPath: "/tmp/Synfus/../Documents/x"), racines: [racine]))
         #expect(!CachesDofusDB.sousUneRacine(URL(fileURLWithPath: "/tmp/SynfusAutre/x"), racines: [racine]))
     }
+
+    @Test("Une donnée ne se télécharge que si elle manque : absente, ou valeur vide")
+    func aTelecharger() {
+        #expect(DofusDB.aTelecharger(nil))
+        #expect(DofusDB.aTelecharger(CarteDuJeu.vide.date))
+        #expect(DofusDB.aTelecharger(CartesInterieures.vide.date))
+        #expect(!DofusDB.aTelecharger(Date(timeIntervalSince1970: 0)))
+        #expect(!DofusDB.aTelecharger(Date()))
+    }
 }

@@ -37,9 +37,16 @@ enum CachesDofusDB {
 
     /**
      * Effacement des caches, puis nouveau téléchargement des données du jeu
-     * - Les fiches (où trouver, runes, almanax) et les images se redemandent quand on les regarde.
+     * - La mémoire des fiches (où trouver, runes, almanax) et des images est oubliée d'abord :
+     *   elles se redemandent quand on les regarde, et rien ne réécrit un fichier effacé.
      */
     static func vider() async {
+        //Mémoire oubliée, écritures en cours terminées
+        await OuTrouverStore.shared.oublier()
+        ForgemagieModele.shared.oublierCatalogue()
+        AlmanaxStore.shared.oublier()
+        ImagesDofusDB.shared.oublier()
+
         //Éléments vérifiés sous un dossier de Synfus
         let aEffacer = elements.filter { sousUneRacine($0, racines: racines) }
 
@@ -49,7 +56,7 @@ enum CachesDofusDB {
             for url in aEffacer { try? FileManager.default.removeItem(at: url) }
         }.value
 
-        //Nouveau téléchargement de la carte, des quêtes, des classes et des indices
+        //Nouveau téléchargement de la carte, des intérieurs, des quêtes, des classes et des indices
         await DonneesDuJeu.actualiser()
     }
 }

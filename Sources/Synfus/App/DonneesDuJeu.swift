@@ -31,10 +31,11 @@ enum DonneesDuJeu {
     /// l'état de la donnée (`echec`), montré par sa section.
     static func actualiser() async {
         async let carte: Void = { try? await CarteStore.shared.mettreAJour() }()
+        async let interieurs: Void = CarteStore.shared.mettreAJourInterieurs()
         async let quetes: Void = { try? await QuetesStore.shared.mettreAJour() }()
         async let classes: Void = { try? await ClassesStore.shared.mettreAJour() }()
         async let indices: Void = ChasseModele.shared.chargerIndices(forcer: true)
-        _ = await (carte, quetes, classes, indices)
+        _ = await (carte, interieurs, quetes, classes, indices)
     }
 
     private static func rafraichir() {

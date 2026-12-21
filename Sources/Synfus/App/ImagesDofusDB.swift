@@ -41,6 +41,15 @@ final class ImagesDofusDB {
 
     private init() {}
 
+    /**
+     * Oubli des images en mémoire (« Vider les caches ») - Redemandées au prochain affichage
+     */
+    func oublier() {
+        //Images telles quelles et copies réduites
+        memoire = [:]
+        reduites.removeAllObjects()
+    }
+
     /// Déjà chargée : pour dessiner sans attendre ni clignoter.
     func enMemoire(_ url: URL, cote: Int? = nil) -> NSImage? {
         enMemoire(Demande(url: url, cote: cote))

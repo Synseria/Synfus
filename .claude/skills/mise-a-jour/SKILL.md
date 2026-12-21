@@ -117,7 +117,7 @@ runes, rayons de chasse : à la demande, gardés de même ; almanax : les sept j
 l'entrée de sa vue. Une nouvelle source DofusDB gardée sur disque s'ajoute à `DonneesDuJeu.rafraichir`
 **et à `CachesDofusDB.elements`**. Les gestes de l'utilisateur tiennent sur une ligne, Général ▸ Avancé
 (`LigneDonneesDuJeu` : « à jour le <plus ancienne date> », « Actualiser » = `DonneesDuJeu.actualiser`,
-qui force les quatre, et « Vider les caches » = `CachesDofusDB.vider` : la liste fermée des fichiers
+qui force les cinq (intérieurs compris), et « Vider les caches » = `CachesDofusDB.vider` : la liste fermée des fichiers
 de DofusDB et `Caches/Synfus/DofusDB`, jamais les icônes de l'utilisateur ni les réglages, chaque
 chemin vérifié sous un dossier de Synfus, puis `actualiser`) ; un échec se dit dans la section de la
 donnée (Lieux, Classes, panneau de chasse).

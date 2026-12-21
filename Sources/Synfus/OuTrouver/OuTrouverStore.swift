@@ -123,6 +123,17 @@ final class OuTrouverStore: ObservableObject {
 
     // MARK: - Cache
 
+    /**
+     * Oubli des fiches en mémoire (« Vider les caches ») - Après l'écriture en cours, qui
+     * réécrirait sinon le fichier effacé
+     */
+    func oublier() async {
+        //Fin de l'écriture en cours, puis cache vide
+        await ecriture?.value
+        cache = CacheOuTrouver()
+        echecs = []
+    }
+
     private func relu() async {
         if lecture == nil {
             lecture = Task {

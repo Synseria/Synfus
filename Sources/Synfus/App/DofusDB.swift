@@ -61,13 +61,17 @@ enum DofusDB {
     }
 
     /**
-     * Donnée à télécharger - Seulement si elle ne l'a jamais été
+     * Donnée à télécharger - Seulement si elle ne l'a jamais été : absente (`nil`), ou valeur vide
+     *   datée de `distantPast` (`CarteDuJeu.vide`, `CartesInterieures.vide`)
      * - Une donnée gardée ne se redemande jamais d'elle-même : « Actualiser » et « Vider les
      *   caches » (Général ▸ Avancé) sont les seuls gestes qui la renouvellent.
      */
     static func aTelecharger(_ date: Date?) -> Bool {
-        //Retour : absente du disque
-        date == nil
+        //Absente du disque
+        guard let date else { return true }
+
+        //Retour : la date des valeurs vides
+        return date == .distantPast
     }
 
     /// Une liste lue hors du fil principal ne remplace que plus vieille

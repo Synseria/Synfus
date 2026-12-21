@@ -364,6 +364,15 @@ final class ForgemagieModele: ObservableObject {
 
     // MARK: - Lecture
 
+    /**
+     * Oubli du catalogue en mémoire (« Vider les caches ») - Redemandé à la prochaine lecture
+     */
+    func oublierCatalogue() {
+        //Catalogue vide, nouvel essai permis tout de suite
+        catalogue = nil
+        dernierEssai = .distantPast
+    }
+
     private func chargerCatalogue() {
         guard catalogue == nil, telechargement == nil else { return }
         let gardees = CatalogueFMDofusDB.gardees()
