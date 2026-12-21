@@ -81,9 +81,10 @@ final class FreezeWatcher: ObservableObject {
     /// l'écran : c'est au joueur qui vient de le quitter qu'elle faisait
     /// attendre. Or une fermeture se voit : la fenêtre quitte l'écran alors
     /// que l'espace n'a pas changé. Le guet le lit au serveur de fenêtres
-    /// (`CrossSpaceTitles.affiches`, sans Accessibilité, sans permission, un
-    /// client gelé ne peut pas le bloquer), demande aussitôt un inventaire, et
-    /// une seule sonde muette achève alors le processus — ~1,5 s après le ⌘Q.
+    /// (`CrossSpaceTitles.affiches`, hors du fil principal, sans Accessibilité,
+    /// sans permission, un client gelé ne peut pas le bloquer), demande
+    /// aussitôt un inventaire, et une seule sonde muette achève alors le
+    /// processus — ~1,5 s après le ⌘Q.
     ///
     /// L'abattage exige toujours **sans fenêtre et muet** : une fenêtre
     /// réduite ou un client passé sur un autre espace répondent à la sonde et
@@ -102,14 +103,34 @@ final class FreezeWatcher: ObservableObject {
         timer?.tolerance = 0.1
     }
 
+    /// Un relevé du serveur de fenêtres en cours, hors du fil principal : un seul à la fois.
+    private var guetEnVol = false
+
+    /// La liste des fenêtres (`CGWindowListCopyWindowInfo`) se lit hors du fil
+    /// principal ; seul son résultat y revient (`appliquerGuet`). Le guet couvre
+    /// tous les vivants, pas seulement `clients` : un client à l'écran de
+    /// connexion n'y figure pas, un client muet y passe pour dormant, et c'est
+    /// justement leur fermeture qu'il faut voir.
     private func guetter() {
-        let manager = WindowManager.shared
-        let vivants = manager.liveDofusPIDs
+        let vivants = WindowManager.shared.liveDofusPIDs
         guard Preferences.shared.killFrozenClients, !vivants.isEmpty else {
             veille = VeilleFermeture()
             return
         }
-        let disparus = veille.observer(affiches: CrossSpaceTitles.affiches(parmi: vivants),
+        guard !guetEnVol else { return }
+        guetEnVol = true
+        Task.detached(priority: .utility) {
+            let affiches = CrossSpaceTitles.affiches(parmi: vivants)
+            await MainActor.run { FreezeWatcher.shared.appliquerGuet(affiches: affiches, vivants: vivants) }
+        }
+    }
+
+    /// Le relevé revenu sur main. Le réglage a pu être coupé pendant la lecture.
+    private func appliquerGuet(affiches: Set<pid_t>, vivants: Set<pid_t>) {
+        guetEnVol = false
+        guard Preferences.shared.killFrozenClients else { return }
+        let manager = WindowManager.shared
+        let disparus = veille.observer(affiches: affiches,
                                        vivants: vivants,
                                        dernierChangementEspace: dernierChangementEspace,
                                        maintenant: Date())

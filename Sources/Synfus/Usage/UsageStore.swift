@@ -37,6 +37,10 @@ final class UsageStore: ObservableObject, SourceDeTelemetrie {
     private var persosModifies = false
     private var dernierEffectif: (persos: Int, instant: Date)?
     private var subscriptions: Set<AnyCancellable> = []
+    /// L'ouverture à la session, lue hors du fil principal (`relireDemarrageAuto`) : son statut
+    /// est un aller-retour synchrone avec le gestionnaire de services. Le relevé prend la valeur
+    /// lue après le précédent.
+    private var demarrageAuto = false
 
     /// - Parameter dossier: où vivent `usage.json` (le registre commun, même fichier que
     ///   l'ancien compte de Synfus : historique, attente et identifiant de secours relus) et
@@ -89,11 +93,19 @@ final class UsageStore: ObservableObject, SourceDeTelemetrie {
             .removeDuplicates()
             .sink { [weak self] persos in MainActor.assumeIsolated { self?.noterEffectif(persos) } }
             .store(in: &subscriptions)
-        registre.demarrer()
+        // `demarrer()` fait aussitôt un premier relevé : il attend la vraie valeur.
+        Task { [weak self] in
+            await self?.relireDemarrageAuto()
+            self?.registre.demarrer()
+        }
     }
 
     /// À la fermeture : le compte du jour écrit, sans envoi (la requête ne survivrait pas).
-    func arreter() { registre.releve(envoi: false) }
+    /// L'ouverture à la session y est relue sur place : l'app s'en va, l'attente ne fige rien.
+    func arreter() {
+        demarrageAuto = OuvertureALaSession.etat(SMAppService.mainApp.status) != .inactive
+        registre.releve(envoi: false)
+    }
 
     // MARK: - Compte
 
@@ -130,8 +142,14 @@ final class UsageStore: ObservableObject, SourceDeTelemetrie {
         if persosModifies, let fichierPersos {
             persosModifies = !Self.ecrire(persos, dans: fichierPersos)
         }
-        return ReleveDeLApp(reglages: Self.reglages(preferences, demarrageAuto: OuvertureALaSession.etat(SMAppService.mainApp.status) != .inactive),
-                            langue: L10n.courante.langue.rawValue)
+        let releve = ReleveDeLApp(reglages: Self.reglages(preferences, demarrageAuto: demarrageAuto),
+                                  langue: L10n.courante.langue.rawValue)
+        Task { [weak self] in await self?.relireDemarrageAuto() }
+        return releve
+    }
+
+    private func relireDemarrageAuto() async {
+        demarrageAuto = await OuvertureALaSession.lire() != .inactive
     }
 
     /// La journée entière telle que `persos.json` la garde, demandée au moment de l'envoi : un
