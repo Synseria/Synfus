@@ -230,8 +230,12 @@ enum DofusProcesses {
 
     /// Les clients lancés, dans l'ordre de `runningApplications` — c'est cet
     /// ordre qui suffixe les homonymes, il ne doit pas changer d'un tour à l'autre.
+    /// Un pid sorti de la liste perd son verdict de bundle (`bundleDofus(_:)`).
     @MainActor static func running() -> [NSRunningApplication] {
-        NSWorkspace.shared.runningApplications.filter { estUnClient($0) }
+        let apps = NSWorkspace.shared.runningApplications
+        let vivants = Set(apps.map(\.processIdentifier))
+        bundleDofusParPid = bundleDofusParPid.filter { vivants.contains($0.key) }
+        return apps.filter { estUnClient($0) }
     }
 
     /// Un client Dofus : le bundle ID le dit, la signature le prouve. Le
@@ -239,7 +243,7 @@ enum DofusProcesses {
     /// processus peut se dire « com.evil.dofus » — et Synfus lit ses titres,
     /// lui envoie des gestes AX, peut le terminer.
     @MainActor static func estUnClient(_ app: NSRunningApplication) -> Bool {
-        isDofusBundle(app.bundleIdentifier) && SignatureAnkama.verifie(app)
+        bundleDofus(app) && SignatureAnkama.verifie(app)
     }
 
     /// Même verdict, depuis les deux valeurs qu'une notification laisse passer.
@@ -247,6 +251,27 @@ enum DofusProcesses {
         guard isDofusBundle(bundleID),
               let app = NSRunningApplication(processIdentifier: pid) else { return false }
         return SignatureAnkama.verifie(app)
+    }
+
+    /// Un processus lancé ou terminé : son pid pourra désigner une autre app.
+    @MainActor static func oublier(pid: pid_t) {
+        bundleDofusParPid[pid] = nil
+    }
+
+    @MainActor private static var bundleDofusParPid: [pid_t: Bool] = [:]
+
+    /// `bundleIdentifier` est un aller-retour synchrone avec launchservicesd, pour chacune des
+    /// apps lancées à chaque inventaire : le verdict est gardé par pid. Un verdict périmé (pid
+    /// réutilisé sans notification) ne fait pas un client : `SignatureAnkama` vérifie derrière,
+    /// par pid **et** date de lancement.
+    @MainActor private static func bundleDofus(_ app: NSRunningApplication) -> Bool {
+        let pid = app.processIdentifier
+        if let connu = bundleDofusParPid[pid] { return connu }
+        // Sans réponse (processus qui s'achève), rien n'est gardé : la question revient.
+        guard let bundle = app.bundleIdentifier else { return false }
+        let verdict = isDofusBundle(bundle)
+        bundleDofusParPid[pid] = verdict
+        return verdict
     }
 }
 
