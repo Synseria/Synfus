@@ -85,16 +85,16 @@ struct ClassesDofusDBTests {
     @Test("Une classe que la table n'a pas s'ajoute à la suite, reconnue dans toutes les langues")
     func nouvelleClasse() throws {
         let catalogue = ClassesDofusDB.catalogue([
-            classe(22, fr: "Zéphyrin", en: "Zephyr", es: "Céfiro"),
-            classe(21, fr: "Arpenteur", en: "Strider", es: "Andante"),
-            classe(23, fr: nil, en: "Nameless"),
-            classe(24, fr: "Iop"),
+            classe(102, fr: "Zéphyrin", en: "Zephyr", es: "Céfiro"),
+            classe(101, fr: "Arpenteur", en: "Strider", es: "Andante"),
+            classe(103, fr: nil, en: "Nameless"),
+            classe(104, fr: "Iop"),
         ])
         #expect(catalogue.breeds.count == DofusClass.integrees.count + 2)
         #expect(catalogue.breeds.suffix(2).map(\.key) == ["arpenteur", "zephyrin"])
         let nouvelle = try #require(catalogue.breed(forKey: "zephyrin"))
         #expect(nouvelle.label == "Zéphyrin")
-        #expect(nouvelle.embleme == DofusDB.emblemeClasse(22))
+        #expect(nouvelle.embleme == DofusDB.emblemeClasse(102))
         #expect(nouvelle.color == DofusClass.couleurDerivee("zephyrin"))
         #expect(catalogue.key(for: "Céfiro") == "zephyrin")
         #expect(catalogue.breed(forKey: "iop")?.idDofusDB == 8)
