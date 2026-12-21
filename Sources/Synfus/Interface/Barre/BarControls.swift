@@ -266,9 +266,12 @@ struct AlertPulse: View {
 
 /// L'opacité d'un signal qui bat, pleine sous « Réduire les animations ». Remettre
 /// `haut` à vrai sans animation est ce qui arrête un `repeatForever` en cours.
+/// `battements` : un nombre de demi-périodes, après quoi le signal reste plein ;
+/// absent, il bat tant que la vue existe.
 private struct Battement: ViewModifier {
     let bas: Double
     let demiPeriode: TimeInterval
+    var battements: Int?
     @Environment(\.accessibilityReduceMotion) private var sansMouvement
     @State private var haut = true
 
@@ -278,6 +281,15 @@ private struct Battement: ViewModifier {
             .onChange(of: sansMouvement, initial: true) {
                 if sansMouvement {
                     haut = true
+                } else if let battements {
+                    // Un nombre impair de demi-périodes finit en bas : le retour à
+                    // plein est animé lui aussi, sinon il saute d'une image à l'autre.
+                    withAnimation(Jetons.courbeStandard.animation(demiPeriode)
+                        .repeatCount(battements, autoreverses: true)) {
+                        haut = false
+                    } completion: {
+                        withAnimation(Jetons.courbeStandard.animation(demiPeriode)) { haut = true }
+                    }
                 } else {
                     withAnimation(Jetons.courbeStandard.animation(demiPeriode).repeatForever(autoreverses: true)) {
                         haut = false
@@ -309,18 +321,21 @@ struct CopiedBadge: View {
 }
 
 
-/// Le perso sur lequel Synfus vient de basculer : sa pastille clignote le
-/// temps que `WindowManager.basculeSignalee` la désigne, puis la vue
-/// disparaît — et son animation avec elle, comme `AlertPulse`.
+/// Le perso sur lequel Synfus vient de basculer : sa pastille clignote, puis
+/// garde son contour le temps que `WindowManager.basculeSignalee` la désigne,
+/// et la vue disparaît. Une nouvelle bascule vers la même pastille la recrée
+/// (`generationSignal`) : elle rebat au lieu de rester fixe.
 ///
 /// En enchaînant au fn-clic, l'œil est sur la carte : la seule surbrillance
 /// de la pastille active ne se remarquait pas, et l'on perdait le fil. Un
 /// contour qui clignote se voit du coin de l'œil, sans rien poser sur le jeu.
 struct SwitchBlink: View {
     var body: some View {
+        // Trois battements, puis un contour fixe le reste du signal : une boucle redessinait
+        // la barre sur toute sa durée, pile pendant le changement d'espace de la bascule.
         RoundedRectangle(cornerRadius: Jetons.rayon1, style: .continuous)
             .strokeBorder(Color.jeton(\.texteSurAccent), lineWidth: Jetons.epaisseurFocus)
-            .modifier(Battement(bas: 0.1, demiPeriode: Jetons.dureeNormale))
+            .modifier(Battement(bas: 0.1, demiPeriode: Jetons.dureeNormale, battements: 3))
             .allowsHitTesting(false)
     }
 }

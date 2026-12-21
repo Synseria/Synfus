@@ -199,47 +199,121 @@ final class WindowArranger: ObservableObject {
 
     /// Envoie chaque client dans son propre espace plein écran — un bureau par
     /// perso, et la bascule (⌘n, la barre) fait le voyage d'un espace à
-    /// l'autre. L'attribut est tenté aussi sur les dormants : leur élément est
-    /// périmé pour la géométrie, mais le basculement passe par l'objet fenêtre
-    /// lui-même — hypothèse, rapportée au Diagnostic comme les autres.
+    /// l'autre (`FenetreAutreEspace`).
     func toutEnPleinEcran() async { await pleinEcran(true, titre: L("rangement.toutPleinEcran")) }
 
     /// L'inverse : ramène toutes les fenêtres en mode fenêtré, chacune sur le
     /// bureau d'où elle était partie.
     func toutSortirDuPleinEcran() async { await pleinEcran(false, titre: L("rangement.toutSortirPleinEcran")) }
 
+    /// Une bascule de plein écran en cours : un second geste pendant qu'elle enchaîne ses
+    /// transitions est ignoré.
+    private var pleinEcranEnCours = false
+
+    /// Client par client, une transition à la fois. Envoyées d'un trait, les demandes se perdaient :
+    /// macOS n'en honore qu'une tant que la première anime, et pendant celle-ci les fenêtres restées
+    /// sur le bureau ne sont plus affichées — un seul client sur quatre passait en plein écran.
+    /// Chaque client est donc d'abord amené devant (son espace affiché, puis la fin du glissement),
+    /// basculé, et l'on attend que l'attribut ait changé et que l'animation se termine avant le
+    /// suivant ; une demande perdue est renvoyée une fois. Si l'utilisateur bascule lui-même pendant
+    /// la séquence, elle s'arrête là, sans lui reprendre la main. À la fin, le perso qui était devant
+    /// au départ y revient.
     private func pleinEcran(_ actif: Bool, titre: String) async {
+        guard !pleinEcranEnCours else { return }
+        pleinEcranEnCours = true
+        defer { pleinEcranEnCours = false }
         agencement = nil
         let manager = WindowManager.shared
         await manager.refreshed()
 
         var rangees: [String] = []
         var ecartees: [Ecartee] = []
-        for client in manager.effectif {
-            let fenetre = client.axWindow
-            if !client.dormant, !manager.isReachable(client) {
+        let devantAuDepart = manager.effectif.first { $0.pid == manager.frontmostPID }
+        var aBascule = false
+        // Le dernier geste de bascule connu de la séquence : un autre numéro, c'est l'utilisateur.
+        var monGeste = FenetreAutreEspace.nouveauGeste()
+        var interrompue = false
+        let clients = manager.effectif
+        for (rang, client) in clients.enumerated() {
+            if FenetreAutreEspace.geste != monGeste {
+                interrompue = true
+                ecartees += clients[rang...].map { Ecartee(nom: $0.name, raison: L("rangement.raison.interrompu")) }
+                break
+            }
+            // Fermé entre-temps : rien à rapporter.
+            guard NSRunningApplication(processIdentifier: client.pid) != nil else { continue }
+            // Gelé ou en cours de fermeture, dormant ou non : chaque appel AX coûterait la borne.
+            if manager.unreachablePIDs.contains(client.pid) {
                 ecartees.append(Ecartee(nom: client.name, raison: L("rangement.raison.muet")))
                 continue
             }
+            guard let element = FenetreAutreEspace.fenetre(de: client) else {
+                ecartees.append(Ecartee(nom: client.name, raison: L("rangement.raison.autreBureau")))
+                continue
+            }
+            let fenetre = AXHandle(element)
             if AccessibilityReader.boolAttribute(fenetre, "AXFullScreen") == actif {
                 rangees.append(client.name)
                 continue
             }
-            let erreur = AccessibilityReader.set(
-                fenetre, "AXFullScreen", actif ? kCFBooleanTrue : kCFBooleanFalse
-            )
-            if erreur == .success {
-                rangees.append(client.name)
-            } else {
-                ecartees.append(Ecartee(nom: client.name, raison: client.dormant
-                    ? L("rangement.raison.autreBureau")
-                    : L("rangement.raison.refus", Int(erreur.rawValue))))
+            if !FenetreAutreEspace.estAffichee(pid: client.pid) {
+                manager.focus(client, signaler: false, compter: false)
+                aBascule = true
+                let geste = FenetreAutreEspace.geste
+                let affichee = await attendre(jusqua: 2) { FenetreAutreEspace.estAffichee(pid: client.pid) }
+                // L'espace est composé dès le début du glissement : laisser l'animation finir.
+                if affichee { try? await Task.sleep(for: .milliseconds(450)) }
+                if FenetreAutreEspace.geste != geste {
+                    interrompue = true
+                    ecartees += clients[rang...].map { Ecartee(nom: $0.name, raison: L("rangement.raison.interrompu")) }
+                    break
+                }
+                // La bascule est faite : sa vérification n'a plus lieu d'être pendant la transition.
+                monGeste = FenetreAutreEspace.nouveauGeste()
             }
+            let valeur = actif ? kCFBooleanTrue! : kCFBooleanFalse!
+            var erreur = AccessibilityReader.set(fenetre, "AXFullScreen", valeur)
+            guard erreur == .success else {
+                ecartees.append(Ecartee(nom: client.name, raison: L("rangement.raison.refus", Int(erreur.rawValue))))
+                continue
+            }
+            aBascule = true
+            let lu: () -> Bool = { AccessibilityReader.boolAttribute(fenetre, "AXFullScreen") == actif }
+            var fait = await attendre(jusqua: 3, toutesLes: .milliseconds(250), lu)
+            if !fait, FenetreAutreEspace.geste == monGeste {
+                // Demande perdue pendant une animation : renvoyée une fois.
+                erreur = AccessibilityReader.set(fenetre, "AXFullScreen", valeur)
+                fait = erreur == .success ? await attendre(jusqua: 3, toutesLes: .milliseconds(250), lu) : false
+            }
+            if fait {
+                rangees.append(client.name)
+                // L'attribut change avant la fin de l'animation : la suivante serait ignorée.
+                try? await Task.sleep(for: .milliseconds(700))
+            } else {
+                ecartees.append(Ecartee(nom: client.name, raison: L("rangement.raison.transition")))
+            }
+        }
+        if aBascule, !interrompue, let devantAuDepart,
+           FenetreAutreEspace.geste == monGeste,
+           NSRunningApplication(processIdentifier: devantAuDepart.pid) != nil,
+           devantAuDepart.pid != manager.frontmostPID {
+            manager.focus(devantAuDepart, signaler: false, compter: false)
         }
 
         if rangees.isEmpty { NSSound.beep() }
         dernierRapport = Rapport(date: Date(), titre: titreAvecEquipe(titre), ecran: "—",
                                  rangees: rangees, ecartees: ecartees)
+    }
+
+    /// Vrai dès que `condition` l'est, relue toutes les `intervalle` pendant au plus `delai` secondes.
+    private func attendre(jusqua delai: TimeInterval, toutesLes intervalle: Duration = .milliseconds(100),
+                          _ condition: () -> Bool) async -> Bool {
+        let fin = Date().addingTimeInterval(delai)
+        while Date() < fin {
+            if condition() { return true }
+            try? await Task.sleep(for: intervalle)
+        }
+        return condition()
     }
 
     /// Le geste a porté sur une équipe : le Diagnostic doit le dire, sinon les

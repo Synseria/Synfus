@@ -25,9 +25,13 @@
 - Tout va sur **un** écran, celui du perso au premier plan. Pose **taille → position →
   taille** : certains clients plafonnent la taille tant que la fenêtre chevauche son ancien
   écran.
-- Hors `LayoutComputer` : « tout en plein écran » (un espace par perso, `"AXFullScreen"` posé
-  y compris sur les dormants, via l'objet fenêtre — hypothèse rapportée au Diagnostic) et son
-  inverse.
+- Hors `LayoutComputer` : « tout en plein écran » (un espace par perso) et son inverse, **un
+  client à la fois** : d'un trait, macOS n'honore qu'une demande par animation. Chaque client
+  dont l'espace n'est pas affiché est d'abord amené devant (`focus(signaler: false,
+  compter: false)`, fin du glissement attendue), puis `"AXFullScreen"` est posé sur sa fenêtre
+  (`FenetreAutreEspace.fenetre(de:)`, dormants compris) ; on attend l'attribut, une demande
+  perdue est renvoyée une fois, puis la fin de l'animation. Une bascule de l'utilisateur
+  interrompt la séquence (numéro de geste) ; sinon le perso de départ revient devant.
 - Opère sur l'`effectif` (le rapport nomme l'équipe) et attend `WindowManager.refreshed()`.
 - Points d'entrée : bouton de la barre (`ArrangeMenuButton`, zone des modes), sous-menu de la
   barre de menus, clic droit, raccourci optionnel **sans défaut** qui rejoue

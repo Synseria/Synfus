@@ -23,16 +23,10 @@ enum CrossSpaceTitles {
 
         var titles: [pid_t: String] = [:]
         for info in infos {
-            guard let owner = (info[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value,
-                  pids.contains(owner),
-                  titles[owner] == nil,
-                  (info[kCGWindowLayer as String] as? NSNumber)?.intValue == 0,
-                  let title = info[kCGWindowName as String] as? String, !title.isEmpty,
-                  let boundsDict = info[kCGWindowBounds as String] as? NSDictionary,
-                  let bounds = CGRect(dictionaryRepresentation: boundsDict),
-                  AccessibilityReader.isGameWindow(subrole: nil, size: bounds.size)
+            guard let fenetre = fenetreDeJeu(info, parmi: pids), titles[fenetre.pid] == nil,
+                  let title = info[kCGWindowName as String] as? String, !title.isEmpty
             else { continue }
-            titles[owner] = title
+            titles[fenetre.pid] = title
         }
         return titles
     }
@@ -53,20 +47,35 @@ enum CrossSpaceTitles {
         fenetresAffichees(parmi: [pid]).map(\.cadre).max { $0.width * $0.height < $1.width * $1.height }
     }
 
-    private static func fenetresAffichees(parmi pids: Set<pid_t>) -> [(pid: pid_t, cadre: CGRect)] {
+    /// Le numéro de la plus grande fenêtre de jeu du processus, affichée ou non (un autre espace
+    /// plein écran compris) : de quoi la retrouver par l'Accessibilité (`FenetreAutreEspace`).
+    static func numeroFenetreDeJeu(pid: pid_t) -> CGWindowID? {
+        guard let infos = CGWindowListCopyWindowInfo(.optionAll, kCGNullWindowID) as? [[String: Any]]
+        else { return nil }
+        return infos.compactMap { fenetreDeJeu($0, parmi: [pid]) }
+            .max { $0.cadre.width * $0.cadre.height < $1.cadre.width * $1.cadre.height }?.numero
+    }
+
+    private static func fenetresAffichees(parmi pids: Set<pid_t>) -> [(pid: pid_t, numero: CGWindowID, cadre: CGRect)] {
         guard !pids.isEmpty,
               let infos = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
                                                      kCGNullWindowID) as? [[String: Any]]
         else { return [] }
-        return infos.compactMap { info in
-            guard let owner = (info[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value,
-                  pids.contains(owner),
-                  (info[kCGWindowLayer as String] as? NSNumber)?.intValue == 0,
-                  let boundsDict = info[kCGWindowBounds as String] as? NSDictionary,
-                  let bounds = CGRect(dictionaryRepresentation: boundsDict),
-                  AccessibilityReader.isGameWindow(subrole: nil, size: bounds.size)
-            else { return nil }
-            return (owner, bounds)
-        }
+        return infos.compactMap { fenetreDeJeu($0, parmi: pids) }
+    }
+
+    /// Une fenêtre de jeu d'un des `pids` : calque normal, taille d'une fenêtre de jeu (le filtre
+    /// écarte info-bulles et panneaux de service, comme `isGameWindow` côté Accessibilité).
+    private static func fenetreDeJeu(_ info: [String: Any], parmi pids: Set<pid_t>)
+        -> (pid: pid_t, numero: CGWindowID, cadre: CGRect)? {
+        guard let owner = (info[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value,
+              pids.contains(owner),
+              (info[kCGWindowLayer as String] as? NSNumber)?.intValue == 0,
+              let numero = (info[kCGWindowNumber as String] as? NSNumber)?.uint32Value,
+              let boundsDict = info[kCGWindowBounds as String] as? NSDictionary,
+              let bounds = CGRect(dictionaryRepresentation: boundsDict),
+              AccessibilityReader.isGameWindow(subrole: nil, size: bounds.size)
+        else { return nil }
+        return (owner, numero, bounds)
     }
 }

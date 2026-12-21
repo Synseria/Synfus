@@ -14,7 +14,8 @@ struct DofusClient: Identifiable, Hashable, Sendable {
     let characterClass: String?
     /// Perso connu de mémoire, dont l'Accessibilité ne rend plus la fenêtre —
     /// en pratique, un client dans un espace plein écran qui n'est pas actif.
-    /// Il reste cliquable : l'activation du processus suffit à y basculer.
+    /// Il reste cliquable : la bascule active le processus puis met sa fenêtre
+    /// devant par l'Accessibilité (`FenetreAutreEspace`), ce qui affiche son espace.
     let dormant: Bool
     /// Fenêtre en plein écran (`AXFullScreen`), lue par l'inventaire dans le
     /// même IPC que le titre : sans barre de titre, le contenu commence en
