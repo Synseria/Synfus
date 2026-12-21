@@ -3,6 +3,28 @@
 Une section par version, `## X.Y.Z — AAAA-MM-JJ` : la release GitHub de `vX.Y.Z` en reprend le
 contenu (`Tools/notes-de-version.sh`), et `sh build.sh --publish` refuse une version absente d'ici.
 
+## 0.15.0-rc.5 — 2026-12-21
+
+Préversion pour le canal Bêta. La version stable reste inchangée.
+
+### Nouveautés
+
+- Avec plusieurs clients chacun dans son espace plein écran, un raccourci ou un clic sur la barre affiche l’espace du personnage visé. **Tout en plein écran** passe les clients un par un et s’arrête si une bascule a lieu pendant ce temps.
+- Le signal de bascule clignote trois fois, puis garde un contour fixe.
+
+### Corrections
+
+- Le passage automatique ne manque plus un rebond du Dock et reconnaît mieux les clients ouverts depuis le launcher Ankama.
+- La surveillance des clients gelés et la lecture de l’ouverture à la session ne bloquent plus l’interface.
+- Le cache des images de DofusDB n’accepte plus que des adresses de DofusDB et range chaque image sous un nom sûr.
+- En plein écran, l’aide expérimentale contre le Comte Harebourg retrouve la grille du combat : la visée s’affiche de nouveau.
+
+### Améliorations
+
+- Synfus est signé avec le runtime renforcé de macOS. Le certificat local « Synfus Dev » n’est plus utilisé et peut être supprimé du trousseau.
+
+Merci à Sam Yelles (@Yelles) pour ses contributions à cette version.
+
 ## 0.15.0-rc.4 — 2026-12-20
 
 Préversion pour le canal Bêta. La version stable reste inchangée.
