@@ -4,9 +4,9 @@ import SwiftUI
 import SynseriaDesign
 
 /// Le tableau des combinaisons élémentaires, posé sur le jeu pendant le combat d'un Huppermage
-/// (`CombinaisonsHuppermage.montree`) : presque transparent, il laisse passer les clics — il ne
-/// gêne jamais. Devant un Huppermage, il fait lire le combat (`LecteurEcran.suivreAideClasse`),
-/// réglage de lecture éteint ou non.
+/// (`CombinaisonsHuppermage.montree`) : presque transparent, à gauche de l'écran par défaut, il se
+/// glisse où l'on veut et y reste. Devant un Huppermage, il fait lire le combat
+/// (`LecteurEcran.suivreAideClasse`), réglage de lecture éteint ou non.
 @MainActor
 final class AideHuppermage {
     static let shared = AideHuppermage()
@@ -38,7 +38,7 @@ final class AideHuppermage {
             let affiche = panel ?? construire()
             panel = affiche
             if !affiche.isVisible {
-                placer(affiche)
+                PanneauxJeu.rattraper(affiche, parDefaut: Self.aGauche)
                 affiche.orderFrontRegardless()
             }
         } else if let panel, panel.isVisible {
@@ -51,7 +51,6 @@ final class AideHuppermage {
         let hosting = NSHostingController(rootView: TableauHuppermage().racineSynfus())
         hosting.sizingOptions = [.preferredContentSize]
         panel.contentViewController = hosting
-        panel.ignoresMouseEvents = true
         panel.isFloatingPanel = true
         panel.level = .statusBar
         panel.hidesOnDeactivate = false
@@ -60,14 +59,17 @@ final class AideHuppermage {
         panel.isOpaque = false
         panel.hasShadow = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+
+        //Place gardée par AppKit, sinon à gauche de l'écran
+        if !panel.setFrameAutosaveName("PanneauHuppermage") || !panel.setFrameUsingName("PanneauHuppermage", force: true) {
+            PanneauxJeu.placer(panel, parDefaut: Self.aGauche)
+        }
         return panel
     }
 
-    /// En haut au centre de l'écran du jeu, sous la barre des menus : le haut de la fenêtre de
-    /// Dofus ne porte rien qu'on vise en combat.
-    private func placer(_ panel: NSPanel) {
-        guard let zone = NSScreen.main?.visibleFrame else { return }
-        panel.setFrameTopLeftPoint(NSPoint(x: zone.midX - panel.frame.width / 2, y: zone.maxY - Jetons.espace2))
+    /** Place par défaut : contre le bord gauche, à mi-hauteur, loin de la barre et des sorts **/
+    private static let aGauche: PanneauxJeu.PlaceParDefaut = { zone, taille in
+        NSPoint(x: zone.minX + Jetons.espace2, y: (zone.midY + taille.height / 2).rounded())
     }
 }
 
@@ -97,6 +99,8 @@ struct TableauHuppermage: View {
         .fixedSize()
         .padding(Jetons.espace2)
         .surfaceFlottante()
+        // Tout le tableau se saisit pour le déplacer : il ne porte aucun bouton.
+        .overlay(WindowDragArea())
         .opacity(Self.opacite)
         .accessibilityElement(children: .combine)
     }
